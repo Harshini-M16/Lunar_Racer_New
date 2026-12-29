@@ -67,6 +67,27 @@
         { type: "platform", x1: 3320, y1: 420, x2: 3576, y2: 420 }
     ];
 
+    // Static obstacles placed on platforms: lunar rocks, track craters, and stationary barriers
+    const obstacles = [
+        { type: "rock", x: 170, y: 430, width: 26, height: 20 },
+        { type: "crater", x: 520, y: 380, width: 44, height: 8 },
+        { type: "barrier", x: 1060, y: 395, width: 18, height: 32 },
+        { type: "rock", x: 1510, y: 335, width: 30, height: 22 },
+        { type: "crater", x: 1910, y: 435, width: 48, height: 8 },
+        { type: "barrier", x: 2340, y: 375, width: 18, height: 32 },
+        { type: "rock", x: 3080, y: 385, width: 28, height: 22 },
+        { type: "barrier", x: 3400, y: 420, width: 18, height: 32 }
+    ];
+
+    // Moving obstacles and dynamic hazards
+    const movingHazards = [
+        { type: "drone", baseX: 700, baseY: 340, x: 700, y: 340, width: 32, height: 18, rangeX: 70, rangeY: 22, speed: 2.2, phase: 0 },
+        { type: "rollingBoulder", minX: 1430, maxX: 1590, x: 1430, y: 335, radius: 13, vx: 75, angle: 0 },
+        { type: "drone", baseX: 2070, baseY: 350, x: 2070, y: 350, width: 32, height: 18, rangeX: 55, rangeY: 28, speed: 2.6, phase: 1.4 },
+        { type: "laserGate", x: 2650, y: 420, width: 12, height: 68, cycleTime: 2.6, activeRatio: 0.55, isActive: true },
+        { type: "rollingBoulder", minX: 3010, maxX: 3175, x: 3175, y: 385, radius: 14, vx: -85, angle: 0 }
+    ];
+
     const dustParticles = Array.from({ length: 24 }, () => ({
         x: Math.random() * LOGICAL_WIDTH,
         y: LOGICAL_HEIGHT * 0.65 + Math.random() * (LOGICAL_HEIGHT * 0.3),
@@ -121,6 +142,7 @@
         wheelRadius: 8,
         wheelAngle: 0,
         tilt: 0,
+        angularVel: 0,
         accel: 340,
         brakeDecel: 480,
         friction: 140,
@@ -131,6 +153,7 @@
         airControl: 0.35,
         landingOffset: 0,
         landingVel: 0,
+        hitCooldown: 0,
         isGrounded: true,
         isAccelerating: false,
         isBraking: false
@@ -140,6 +163,9 @@
 
     let cameraX = 0;
     let raceFinished = false;
+    let landingMessage = "";
+    let landingMessageColor = "#22c55e";
+    let landingMessageTimer = 0;
 
     function resetRace() {
         player.x = START_X;
@@ -147,11 +173,15 @@
         player.vx = 0;
         player.vy = 0;
         player.tilt = 0;
+        player.angularVel = 0;
         player.landingOffset = 0;
         player.landingVel = 0;
+        player.hitCooldown = 0;
         player.isGrounded = true;
         cameraX = 0;
         raceFinished = false;
+        landingMessage = "";
+        landingMessageTimer = 0;
     }
 
     let lastTime = 0;
@@ -197,6 +227,60 @@
                 life: 0.45 + Math.random() * 0.25,
                 maxLife: 0.7
             });
+        }
+    }
+
+    function checkObstacleCollisions(dt) {
+        if (player.hitCooldown > 0) {
+            player.hitCooldown = Math.max(0, player.hitCooldown - dt);
+        }
+
+        const pLeft = player.x - player.width * 0.42;
+        const pRight = player.x + player.width * 0.42;
+        const pBottom = player.y;
+        const pTop = player.y - player.height - player.wheelRadius;
+
+        for (const obs of obstacles) {
+            const oLeft = obs.x - obs.width / 2;
+            const oRight = obs.x + obs.width / 2;
+            const oBottom = obs.y;
+            const oTop = obs.y - obs.height;
+
+            const overlapping = pRight > oLeft && pLeft < oRight && pBottom > oTop && pTop < oBottom;
+            if (!overlapping) continue;
+
+            if (obs.type === "crater") {
+                // Craters apply continuous rolling drag while driving through
+                player.vx *= Math.pow(0.25, dt);
+            } else if (player.hitCooldown <= 0) {
+                // Rocks and barriers apply an immediate speed penalty and small bounce
+                player.vx *= 0.35;
+                player.vy = -110;
+                player.isGrounded = false;
+                player.hitCooldown = 0.5;
+                spawnLandingDust(obs.x, obs.y, 10);
+            }
+        }
+
+        // Check moving hazards
+        for (const h of movingHazards) {
+            if (h.type === "laserGate" && !h.isActive) continue;
+
+            const hw = h.type === "rollingBoulder" ? h.radius : h.width / 2;
+            const hh = h.type === "rollingBoulder" ? h.radius * 2 : h.height;
+            const hLeft = h.x - hw;
+            const hRight = h.x + hw;
+            const hBottom = h.y;
+            const hTop = h.y - hh;
+
+            const overlapping = pRight > hLeft && pLeft < hRight && pBottom > hTop && pTop < hBottom;
+            if (overlapping && player.hitCooldown <= 0) {
+                player.vx *= 0.25;
+                player.vy = -135;
+                player.isGrounded = false;
+                player.hitCooldown = 0.6;
+                spawnLandingDust(h.x, h.y, 12);
+            }
         }
     }
 
@@ -265,19 +349,47 @@
 
         if (surface && player.vy >= 0 && prevY <= surface.y + 12 && player.y >= surface.y) {
             if (!player.isGrounded && player.vy > 60) {
-                // Suspension compression & dust burst on landing
-                player.landingVel = Math.min(player.vy * 0.12, 28);
-                spawnLandingDust(player.x, surface.y, Math.min(12, Math.floor(player.vy / 25)));
+                const angleDiff = Math.abs(player.tilt - surface.angle);
+                if (angleDiff > 0.45) {
+                    // Unsafe angled landing: speed penalty + hard jolt
+                    player.vx *= 0.35;
+                    player.landingVel = 26;
+                    spawnLandingDust(player.x, surface.y, 16);
+                    landingMessage = "UNSAFE LANDING! -SPEED";
+                    landingMessageColor = "#ef4444";
+                    landingMessageTimer = 1.2;
+                } else {
+                    // Safe landing: smooth suspension absorption
+                    player.landingVel = Math.min(player.vy * 0.12, 20);
+                    spawnLandingDust(player.x, surface.y, Math.min(10, Math.floor(player.vy / 25)));
+                    landingMessage = "CLEAN LANDING";
+                    landingMessageColor = "#22c55e";
+                    landingMessageTimer = 0.8;
+                }
             }
             player.y = surface.y;
             player.vy = 0;
+            player.angularVel = 0;
             player.isGrounded = true;
             player.tilt += (surface.angle - player.tilt) * Math.min(1, dt * 15);
         } else {
             player.isGrounded = false;
-            // Subtle airborne pitch based on vertical velocity
-            const airPitch = Math.max(-0.22, Math.min(0.22, player.vy * 0.0008));
-            player.tilt += (airPitch - player.tilt) * Math.min(1, dt * 6);
+            // Manual airborne rotation & balancing with Left/Right or A/D
+            const rotAccel = 4.2;
+            if (keys.left) {
+                player.angularVel -= rotAccel * dt;
+            } else if (keys.right) {
+                player.angularVel += rotAccel * dt;
+            } else {
+                // Gentle damping when no rotation key is held
+                player.angularVel *= Math.pow(0.15, dt);
+            }
+            player.angularVel = Math.max(-2.6, Math.min(2.6, player.angularVel));
+            player.tilt = Math.max(-1.1, Math.min(1.1, player.tilt + player.angularVel * dt));
+        }
+
+        if (landingMessageTimer > 0) {
+            landingMessageTimer = Math.max(0, landingMessageTimer - dt);
         }
 
         // Spring-damped suspension recovery
@@ -300,6 +412,9 @@
             }
         }
 
+        // Check obstacle collisions
+        checkObstacleCollisions(dt);
+
         // Respawn at start if fallen below the screen
         if (player.y > LOGICAL_HEIGHT + 60) {
             resetRace();
@@ -315,10 +430,33 @@
         cameraX += (targetCamX - cameraX) * Math.min(1, dt * 8);
     }
 
+    function updateMovingHazards(dt, elapsedSeconds) {
+        for (const h of movingHazards) {
+            if (h.type === "drone") {
+                h.x = h.baseX + Math.sin(elapsedSeconds * h.speed + h.phase) * h.rangeX;
+                h.y = h.baseY + Math.cos(elapsedSeconds * h.speed * 1.3 + h.phase) * h.rangeY;
+            } else if (h.type === "rollingBoulder") {
+                h.x += h.vx * dt;
+                h.angle += (h.vx * dt) / h.radius;
+                if (h.x <= h.minX) {
+                    h.x = h.minX;
+                    h.vx = Math.abs(h.vx);
+                } else if (h.x >= h.maxX) {
+                    h.x = h.maxX;
+                    h.vx = -Math.abs(h.vx);
+                }
+            } else if (h.type === "laserGate") {
+                const cyclePos = (elapsedSeconds % h.cycleTime) / h.cycleTime;
+                h.isActive = cyclePos < h.activeRatio;
+            }
+        }
+    }
+
     function update(dt, elapsedSeconds) {
         if (dt > 0) {
             fps = Math.round(fps * 0.9 + (1 / dt) * 0.1);
         }
+        updateMovingHazards(dt, elapsedSeconds);
         updatePlayer(dt);
         animate(dt, elapsedSeconds);
     }
@@ -580,6 +718,105 @@
         }
     }
 
+    function drawObstacles() {
+        for (const obs of obstacles) {
+            if (obs.type === "rock") {
+                ctx.fillStyle = "#64748b";
+                ctx.beginPath();
+                ctx.moveTo(obs.x - obs.width / 2, obs.y);
+                ctx.lineTo(obs.x - obs.width * 0.35, obs.y - obs.height * 0.75);
+                ctx.lineTo(obs.x + obs.width * 0.1, obs.y - obs.height);
+                ctx.lineTo(obs.x + obs.width * 0.45, obs.y - obs.height * 0.55);
+                ctx.lineTo(obs.x + obs.width / 2, obs.y);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = "#94a3b8";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            } else if (obs.type === "crater") {
+                ctx.fillStyle = "#1e293b";
+                ctx.beginPath();
+                ctx.ellipse(obs.x, obs.y + 1, obs.width / 2, obs.height / 2 + 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = "#475569";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            } else if (obs.type === "barrier") {
+                const bx = obs.x - obs.width / 2;
+                const by = obs.y - obs.height;
+                ctx.fillStyle = "#ef4444";
+                ctx.fillRect(bx, by, obs.width, obs.height);
+
+                // Hazard stripes
+                ctx.fillStyle = "#fbbf24";
+                ctx.fillRect(bx, by + 5, obs.width, 5);
+                ctx.fillRect(bx, by + 17, obs.width, 5);
+
+                ctx.strokeStyle = "#fecaca";
+                ctx.lineWidth = 1;
+                ctx.strokeRect(bx, by, obs.width, obs.height);
+            }
+        }
+    }
+
+    function drawMovingHazards() {
+        for (const h of movingHazards) {
+            if (h.type === "drone") {
+                ctx.save();
+                ctx.translate(h.x, h.y - h.height / 2);
+
+                // Drone body
+                ctx.fillStyle = "#334155";
+                ctx.beginPath();
+                ctx.ellipse(0, 0, h.width / 2, h.height / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#f87171";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Warning core
+                ctx.fillStyle = "#ef4444";
+                ctx.beginPath();
+                ctx.arc(0, 0, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            } else if (h.type === "rollingBoulder") {
+                ctx.save();
+                ctx.translate(h.x, h.y - h.radius);
+                ctx.rotate(h.angle);
+
+                ctx.fillStyle = "#64748b";
+                ctx.beginPath();
+                ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#94a3b8";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Rotation crack detail
+                ctx.strokeStyle = "#334155";
+                ctx.beginPath();
+                ctx.moveTo(-h.radius * 0.6, -2);
+                ctx.lineTo(h.radius * 0.5, 4);
+                ctx.stroke();
+                ctx.restore();
+            } else if (h.type === "laserGate") {
+                // Emitter base
+                ctx.fillStyle = "#475569";
+                ctx.fillRect(h.x - 10, h.y - 6, 20, 6);
+
+                if (h.isActive) {
+                    ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+                    ctx.fillRect(h.x - h.width / 2, h.y - h.height, h.width, h.height - 6);
+                    ctx.fillStyle = "#f87171";
+                    ctx.fillRect(h.x - 2, h.y - h.height, 4, h.height - 6);
+                }
+            }
+        }
+    }
+
     function drawPlayer() {
         ctx.save();
         ctx.translate(player.x, player.y + player.landingOffset);
@@ -678,6 +915,12 @@
             72
         );
 
+        if (landingMessageTimer > 0 && landingMessage) {
+            ctx.fillStyle = landingMessageColor;
+            ctx.font = "bold 16px system-ui, -apple-system, sans-serif";
+            ctx.fillText(landingMessage, LOGICAL_WIDTH / 2, 98);
+        }
+
         if (raceFinished) {
             ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
             ctx.fillRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 55, 380, 100);
@@ -706,6 +949,8 @@
         ctx.translate(-cameraX, 0);
         drawTrackBoundaries();
         drawTrack();
+        drawObstacles();
+        drawMovingHazards();
         drawLandingDust();
         drawPlayer();
         ctx.restore();
