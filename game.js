@@ -29,6 +29,30 @@
         { x: 845, y: 462, rx: 44, ry: 12 }
     ];
 
+    const trackBounds = {
+        left: 24,
+        right: LOGICAL_WIDTH - 24,
+        top: 72,
+        bottom: LOGICAL_HEIGHT - 18
+    };
+
+    // Track segments: platforms, ramps, and slopes with intentional gaps between them
+    const trackSegments = [
+        // Starting platform
+        { type: "platform", x1: 24, y1: 430, x2: 200, y2: 430 },
+        // Upward launch ramp
+        { type: "ramp", x1: 200, y1: 430, x2: 300, y2: 385 },
+        // Gap 1: x=300 to x=370
+        // Elevated mid platform
+        { type: "platform", x1: 370, y1: 385, x2: 520, y2: 385 },
+        // Downward slope
+        { type: "slope", x1: 520, y1: 385, x2: 640, y2: 440 },
+        // Gap 2: x=640 to x=710
+        // Landing ramp + finish platform
+        { type: "ramp", x1: 710, y1: 440, x2: 790, y2: 410 },
+        { type: "platform", x1: 790, y1: 410, x2: 936, y2: 410 }
+    ];
+
     let lastTime = 0;
 
     function update(dt, elapsedSeconds) {
@@ -195,16 +219,64 @@
         }
     }
 
+    function drawTrackBoundaries() {
+        ctx.save();
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(
+            trackBounds.left,
+            trackBounds.top,
+            trackBounds.right - trackBounds.left,
+            trackBounds.bottom - trackBounds.top
+        );
+        ctx.restore();
+    }
+
+    function drawTrack() {
+        for (const seg of trackSegments) {
+            const depth = 22;
+
+            // Track body
+            const segGrad = ctx.createLinearGradient(0, Math.min(seg.y1, seg.y2), 0, Math.max(seg.y1, seg.y2) + depth);
+            segGrad.addColorStop(0, "#475569");
+            segGrad.addColorStop(1, "#1e293b");
+
+            ctx.fillStyle = segGrad;
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.lineTo(seg.x2, seg.y2 + depth);
+            ctx.lineTo(seg.x1, seg.y1 + depth);
+            ctx.closePath();
+            ctx.fill();
+
+            // Glowing top racing surface
+            ctx.strokeStyle = seg.type === "ramp" ? "#f59e0b" : seg.type === "slope" ? "#a78bfa" : "#38bdf8";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.stroke();
+        }
+
+        // Start & Finish markers
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(36, 398, 4, 32);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(920, 378, 4, 32);
+    }
+
     function drawTitleOverlay() {
         ctx.textAlign = "center";
 
         ctx.fillStyle = "#38bdf8";
-        ctx.font = "bold 52px system-ui, -apple-system, sans-serif";
-        ctx.fillText("LUNAR RACER", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.36);
+        ctx.font = "bold 40px system-ui, -apple-system, sans-serif";
+        ctx.fillText("LUNAR RACER", LOGICAL_WIDTH / 2, 48);
 
         ctx.fillStyle = "#cbd5e1";
-        ctx.font = "18px system-ui, -apple-system, sans-serif";
-        ctx.fillText("Phase 2 • Lunar Environment Ready", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.45);
+        ctx.font = "15px system-ui, -apple-system, sans-serif";
+        ctx.fillText("Phase 3 • Racing Track Ready", LOGICAL_WIDTH / 2, 68);
     }
 
     function render() {
@@ -213,6 +285,8 @@
         drawPlanets();
         drawMountains();
         drawLunarSurface();
+        drawTrackBoundaries();
+        drawTrack();
         drawTitleOverlay();
     }
 
