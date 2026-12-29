@@ -51,18 +51,19 @@
         { type: "ramp", x1: 845, y1: 445, x2: 960, y2: 395 },
         { type: "platform", x1: 960, y1: 395, x2: 1180, y2: 395 },
         { type: "ramp", x1: 1180, y1: 395, x2: 1300, y2: 335 },
-        // Gap 3: 1300 -> 1400
-        { type: "platform", x1: 1400, y1: 335, x2: 1620, y2: 335 },
-        { type: "slope", x1: 1620, y1: 335, x2: 1820, y2: 435 },
+        // Gap 3: 1300 -> 1415 (larger canyon jump)
+        { type: "platform", x1: 1415, y1: 320, x2: 1620, y2: 320 },
+        { type: "slope", x1: 1620, y1: 320, x2: 1820, y2: 435 },
         { type: "platform", x1: 1820, y1: 435, x2: 2020, y2: 435 },
-        // Gap 4: 2020 -> 2115
-        { type: "ramp", x1: 2115, y1: 435, x2: 2235, y2: 375 },
-        { type: "platform", x1: 2235, y1: 375, x2: 2460, y2: 375 },
-        // Gap 5: 2460 -> 2560
-        { type: "slope", x1: 2560, y1: 390, x2: 2740, y2: 450 },
-        { type: "ramp", x1: 2740, y1: 450, x2: 2880, y2: 385 },
-        // Gap 6: 2880 -> 2980
-        { type: "platform", x1: 2980, y1: 385, x2: 3200, y2: 385 },
+        // Gap 4: 2020 -> 2135 (high-speed ramp-to-platform)
+        { type: "ramp", x1: 2135, y1: 435, x2: 2255, y2: 365 },
+        { type: "platform", x1: 2255, y1: 365, x2: 2440, y2: 365 },
+        // Gap 5: 2440 -> 2575 (wide elevated gap)
+        { type: "ramp", x1: 2575, y1: 380, x2: 2675, y2: 330 },
+        { type: "slope", x1: 2675, y1: 330, x2: 2770, y2: 450 },
+        { type: "ramp", x1: 2770, y1: 450, x2: 2890, y2: 380 },
+        // Gap 6: 2890 -> 3010 (final big jump)
+        { type: "platform", x1: 3010, y1: 380, x2: 3200, y2: 380 },
         { type: "slope", x1: 3200, y1: 385, x2: 3320, y2: 420 },
         { type: "platform", x1: 3320, y1: 420, x2: 3576, y2: 420 }
     ];
@@ -163,6 +164,9 @@
 
     let cameraX = 0;
     let raceFinished = false;
+    let score = 0;
+    let jumpStreak = 0;
+    let airTime = 0;
     let landingMessage = "";
     let landingMessageColor = "#22c55e";
     let landingMessageTimer = 0;
@@ -180,6 +184,9 @@
         player.isGrounded = true;
         cameraX = 0;
         raceFinished = false;
+        score = 0;
+        jumpStreak = 0;
+        airTime = 0;
         landingMessage = "";
         landingMessageTimer = 0;
     }
@@ -351,22 +358,34 @@
             if (!player.isGrounded && player.vy > 60) {
                 const angleDiff = Math.abs(player.tilt - surface.angle);
                 if (angleDiff > 0.45) {
-                    // Unsafe angled landing: speed penalty + hard jolt
+                    // Unsafe angled landing: speed penalty + reset streak
                     player.vx *= 0.35;
                     player.landingVel = 26;
+                    jumpStreak = 0;
                     spawnLandingDust(player.x, surface.y, 16);
                     landingMessage = "UNSAFE LANDING! -SPEED";
                     landingMessageColor = "#ef4444";
                     landingMessageTimer = 1.2;
                 } else {
-                    // Safe landing: smooth suspension absorption
+                    // Safe landing: reward big jumps with score, streak, and speed boost
                     player.landingVel = Math.min(player.vy * 0.12, 20);
                     spawnLandingDust(player.x, surface.y, Math.min(10, Math.floor(player.vy / 25)));
-                    landingMessage = "CLEAN LANDING";
-                    landingMessageColor = "#22c55e";
-                    landingMessageTimer = 0.8;
+                    if (airTime > 0.35) {
+                        jumpStreak += 1;
+                        const bonus = 100 * jumpStreak;
+                        score += bonus;
+                        player.vx = Math.min(player.maxSpeed, player.vx + 35);
+                        landingMessage = `GREAT JUMP! +${bonus} (x${jumpStreak})`;
+                        landingMessageColor = "#38bdf8";
+                        landingMessageTimer = 1.1;
+                    } else {
+                        landingMessage = "CLEAN LANDING";
+                        landingMessageColor = "#22c55e";
+                        landingMessageTimer = 0.8;
+                    }
                 }
             }
+            airTime = 0;
             player.y = surface.y;
             player.vy = 0;
             player.angularVel = 0;
@@ -374,6 +393,7 @@
             player.tilt += (surface.angle - player.tilt) * Math.min(1, dt * 15);
         } else {
             player.isGrounded = false;
+            airTime += dt;
             // Manual airborne rotation & balancing with Left/Right or A/D
             const rotAccel = 4.2;
             if (keys.left) {
@@ -910,7 +930,7 @@
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "13px system-ui, -apple-system, sans-serif";
         ctx.fillText(
-            `Distance: ${distanceM}m / ${totalM}m (${Math.round(progress * 100)}%)  •  Speed: ${speedKmh} km/h`,
+            `Distance: ${distanceM}m / ${totalM}m (${Math.round(progress * 100)}%)  •  Speed: ${speedKmh} km/h  •  Score: ${score} (x${jumpStreak})`,
             LOGICAL_WIDTH / 2,
             72
         );
