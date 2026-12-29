@@ -29,28 +29,42 @@
         { x: 845, y: 462, rx: 44, ry: 12 }
     ];
 
+    const COURSE_LENGTH = 3600;
+    const START_X = 70;
+    const FINISH_X = 3500;
+
     const trackBounds = {
         left: 24,
-        right: LOGICAL_WIDTH - 24,
+        right: COURSE_LENGTH - 24,
         top: 72,
         bottom: LOGICAL_HEIGHT - 18
     };
 
-    // Track segments: platforms, ramps, and slopes with intentional gaps between them
+    // Multi-screen lunar racing course: platforms, ramps, slopes, and gaps
     const trackSegments = [
-        // Starting platform
-        { type: "platform", x1: 24, y1: 430, x2: 200, y2: 430 },
-        // Upward launch ramp
-        { type: "ramp", x1: 200, y1: 430, x2: 300, y2: 385 },
-        // Gap 1: x=300 to x=370
-        // Elevated mid platform
-        { type: "platform", x1: 370, y1: 385, x2: 520, y2: 385 },
-        // Downward slope
-        { type: "slope", x1: 520, y1: 385, x2: 640, y2: 440 },
-        // Gap 2: x=640 to x=710
-        // Landing ramp + finish platform
-        { type: "ramp", x1: 710, y1: 440, x2: 790, y2: 410 },
-        { type: "platform", x1: 790, y1: 410, x2: 936, y2: 410 }
+        { type: "platform", x1: 24, y1: 430, x2: 240, y2: 430 },
+        { type: "ramp", x1: 240, y1: 430, x2: 350, y2: 380 },
+        // Gap 1: 350 -> 430
+        { type: "platform", x1: 430, y1: 380, x2: 620, y2: 380 },
+        { type: "slope", x1: 620, y1: 380, x2: 760, y2: 445 },
+        // Gap 2: 760 -> 845
+        { type: "ramp", x1: 845, y1: 445, x2: 960, y2: 395 },
+        { type: "platform", x1: 960, y1: 395, x2: 1180, y2: 395 },
+        { type: "ramp", x1: 1180, y1: 395, x2: 1300, y2: 335 },
+        // Gap 3: 1300 -> 1400
+        { type: "platform", x1: 1400, y1: 335, x2: 1620, y2: 335 },
+        { type: "slope", x1: 1620, y1: 335, x2: 1820, y2: 435 },
+        { type: "platform", x1: 1820, y1: 435, x2: 2020, y2: 435 },
+        // Gap 4: 2020 -> 2115
+        { type: "ramp", x1: 2115, y1: 435, x2: 2235, y2: 375 },
+        { type: "platform", x1: 2235, y1: 375, x2: 2460, y2: 375 },
+        // Gap 5: 2460 -> 2560
+        { type: "slope", x1: 2560, y1: 390, x2: 2740, y2: 450 },
+        { type: "ramp", x1: 2740, y1: 450, x2: 2880, y2: 385 },
+        // Gap 6: 2880 -> 2980
+        { type: "platform", x1: 2980, y1: 385, x2: 3200, y2: 385 },
+        { type: "slope", x1: 3200, y1: 385, x2: 3320, y2: 420 },
+        { type: "platform", x1: 3320, y1: 420, x2: 3576, y2: 420 }
     ];
 
     const dustParticles = Array.from({ length: 24 }, () => ({
@@ -79,6 +93,9 @@
         }
         if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
             keys.jump = true;
+        }
+        if ((e.key === "r" || e.key === "R") && raceFinished) {
+            resetRace();
         }
     });
 
@@ -120,6 +137,22 @@
     };
 
     const landingDust = [];
+
+    let cameraX = 0;
+    let raceFinished = false;
+
+    function resetRace() {
+        player.x = START_X;
+        player.y = 430;
+        player.vx = 0;
+        player.vy = 0;
+        player.tilt = 0;
+        player.landingOffset = 0;
+        player.landingVel = 0;
+        player.isGrounded = true;
+        cameraX = 0;
+        raceFinished = false;
+    }
 
     let lastTime = 0;
     let fps = 60;
@@ -269,15 +302,17 @@
 
         // Respawn at start if fallen below the screen
         if (player.y > LOGICAL_HEIGHT + 60) {
-            player.x = 70;
-            player.y = 430;
-            player.vx = 0;
-            player.vy = 0;
-            player.tilt = 0;
-            player.landingOffset = 0;
-            player.landingVel = 0;
-            player.isGrounded = true;
+            resetRace();
         }
+
+        // Check finish line
+        if (!raceFinished && player.x >= FINISH_X) {
+            raceFinished = true;
+        }
+
+        // Smooth camera follow (keeps player around 30% from left edge)
+        const targetCamX = Math.max(0, Math.min(COURSE_LENGTH - LOGICAL_WIDTH, player.x - LOGICAL_WIDTH * 0.3));
+        cameraX += (targetCamX - cameraX) * Math.min(1, dt * 8);
     }
 
     function update(dt, elapsedSeconds) {
@@ -489,9 +524,9 @@
 
         // Start & Finish markers
         ctx.fillStyle = "#22c55e";
-        ctx.fillRect(36, 398, 4, 32);
+        ctx.fillRect(START_X - 34, 398, 4, 32);
         ctx.fillStyle = "#ef4444";
-        ctx.fillRect(920, 378, 4, 32);
+        ctx.fillRect(FINISH_X, 388, 6, 32);
     }
 
     function drawDustParticles() {
@@ -611,15 +646,52 @@
     }
 
     function drawTitleOverlay() {
-        ctx.textAlign = "center";
+        const distanceM = Math.max(0, Math.floor((player.x - START_X) / 10));
+        const totalM = Math.floor((FINISH_X - START_X) / 10);
+        const progress = Math.max(0, Math.min(1, (player.x - START_X) / (FINISH_X - START_X)));
+        const speedKmh = Math.abs(Math.round(player.vx * 0.35));
 
+        ctx.textAlign = "center";
         ctx.fillStyle = "#38bdf8";
-        ctx.font = "bold 40px system-ui, -apple-system, sans-serif";
-        ctx.fillText("LUNAR RACER", LOGICAL_WIDTH / 2, 48);
+        ctx.font = "bold 34px system-ui, -apple-system, sans-serif";
+        ctx.fillText("LUNAR RACER", LOGICAL_WIDTH / 2, 38);
+
+        // Progress bar
+        const barW = 280;
+        const barH = 8;
+        const barX = (LOGICAL_WIDTH - barW) / 2;
+        const barY = 48;
+
+        ctx.fillStyle = "rgba(30, 41, 59, 0.85)";
+        ctx.fillRect(barX, barY, barW, barH);
+        ctx.fillStyle = raceFinished ? "#22c55e" : "#38bdf8";
+        ctx.fillRect(barX, barY, barW * progress, barH);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(barX, barY, barW, barH);
 
         ctx.fillStyle = "#cbd5e1";
-        ctx.font = "15px system-ui, -apple-system, sans-serif";
-        ctx.fillText(`Phase 8 • Jump Mechanics & Landing Detection (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
+        ctx.font = "13px system-ui, -apple-system, sans-serif";
+        ctx.fillText(
+            `Distance: ${distanceM}m / ${totalM}m (${Math.round(progress * 100)}%)  •  Speed: ${speedKmh} km/h`,
+            LOGICAL_WIDTH / 2,
+            72
+        );
+
+        if (raceFinished) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+            ctx.fillRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 55, 380, 100);
+            ctx.strokeStyle = "#22c55e";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 55, 380, 100);
+
+            ctx.fillStyle = "#22c55e";
+            ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
+            ctx.fillText("COURSE COMPLETE!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 12);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.font = "15px system-ui, -apple-system, sans-serif";
+            ctx.fillText("Press R to Race Again", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 22);
+        }
     }
 
     function render() {
@@ -629,10 +701,15 @@
         drawMountains();
         drawLunarSurface();
         drawDustParticles();
+
+        ctx.save();
+        ctx.translate(-cameraX, 0);
         drawTrackBoundaries();
         drawTrack();
         drawLandingDust();
         drawPlayer();
+        ctx.restore();
+
         drawTitleOverlay();
     }
 
