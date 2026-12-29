@@ -61,6 +61,47 @@
         alpha: Math.random() * 0.35 + 0.1
     }));
 
+    const keys = {
+        right: false,
+        left: false
+    };
+
+    window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+            keys.right = true;
+        }
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+            keys.left = true;
+        }
+    });
+
+    window.addEventListener("keyup", (e) => {
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+            keys.right = false;
+        }
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+            keys.left = false;
+        }
+    });
+
+    const player = {
+        x: 70,
+        y: 430,
+        vx: 0,
+        width: 54,
+        height: 22,
+        wheelRadius: 8,
+        wheelAngle: 0,
+        tilt: 0,
+        accel: 340,
+        brakeDecel: 480,
+        friction: 140,
+        maxSpeed: 280,
+        maxReverse: -110,
+        isAccelerating: false,
+        isBraking: false
+    };
+
     let lastTime = 0;
     let fps = 60;
     let pulsePhase = 0;
@@ -81,10 +122,71 @@
         }
     }
 
+    function getTrackSurfaceAt(x) {
+        for (const seg of trackSegments) {
+            if (x >= seg.x1 && x <= seg.x2) {
+                const t = (x - seg.x1) / (seg.x2 - seg.x1);
+                const y = seg.y1 + t * (seg.y2 - seg.y1);
+                const angle = Math.atan2(seg.y2 - seg.y1, seg.x2 - seg.x1);
+                return { y, angle };
+            }
+        }
+        return null;
+    }
+
+    function updatePlayer(dt) {
+        player.isAccelerating = keys.right;
+        player.isBraking = keys.left;
+
+        if (player.isAccelerating) {
+            player.vx += player.accel * dt;
+        } else if (player.isBraking) {
+            if (player.vx > 0) {
+                player.vx -= player.brakeDecel * dt;
+                if (player.vx < 0) player.vx = 0;
+            } else {
+                player.vx -= player.accel * 0.6 * dt;
+            }
+        } else {
+            // Natural rolling friction
+            if (player.vx > 0) {
+                player.vx = Math.max(0, player.vx - player.friction * dt);
+            } else if (player.vx < 0) {
+                player.vx = Math.min(0, player.vx + player.friction * dt);
+            }
+        }
+
+        player.vx = Math.max(player.maxReverse, Math.min(player.maxSpeed, player.vx));
+        player.x += player.vx * dt;
+
+        // Keep within track boundaries
+        const halfW = player.width / 2;
+        if (player.x - halfW < trackBounds.left) {
+            player.x = trackBounds.left + halfW;
+            player.vx = 0;
+        } else if (player.x + halfW > trackBounds.right) {
+            player.x = trackBounds.right - halfW;
+            player.vx = 0;
+        }
+
+        // Rotate wheels based on horizontal velocity
+        player.wheelAngle += (player.vx * dt) / player.wheelRadius;
+
+        // Align with track surface when on a segment
+        const surface = getTrackSurfaceAt(player.x);
+        if (surface) {
+            player.y = surface.y;
+            player.tilt = surface.angle;
+        } else {
+            player.tilt = 0;
+        }
+    }
+
     function update(dt, elapsedSeconds) {
         if (dt > 0) {
             fps = Math.round(fps * 0.9 + (1 / dt) * 0.1);
         }
+        updatePlayer(dt);
         animate(dt, elapsedSeconds);
     }
 
@@ -306,6 +408,87 @@
         }
     }
 
+    function drawWheel(wx, wy, radius, angle) {
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(angle);
+
+        // Tire
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Rim spokes
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-radius * 0.6, 0);
+        ctx.lineTo(radius * 0.6, 0);
+        ctx.moveTo(0, -radius * 0.6);
+        ctx.lineTo(0, radius * 0.6);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawPlayer() {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.tilt);
+
+        const bodyBottom = -player.wheelRadius;
+        const bodyTop = bodyBottom - player.height;
+
+        // Thruster flame when accelerating
+        if (player.isAccelerating) {
+            ctx.fillStyle = "#f97316";
+            ctx.beginPath();
+            ctx.moveTo(-player.width / 2, bodyBottom - 6);
+            ctx.lineTo(-player.width / 2 - (10 + Math.random() * 8), bodyBottom - 10);
+            ctx.lineTo(-player.width / 2, bodyBottom - 14);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Rover chassis
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(-player.width / 2, bodyBottom);
+        ctx.lineTo(player.width / 2, bodyBottom);
+        ctx.lineTo(player.width / 2 - 6, bodyTop + 8);
+        ctx.lineTo(-player.width / 2 + 8, bodyTop + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Accent stripe
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(-player.width / 2 + 6, bodyBottom - 7, player.width - 14, 3);
+
+        // Cockpit canopy
+        ctx.fillStyle = "#0ea5e9";
+        ctx.beginPath();
+        ctx.moveTo(-6, bodyTop + 7);
+        ctx.lineTo(14, bodyTop + 7);
+        ctx.lineTo(8, bodyTop - 2);
+        ctx.lineTo(-2, bodyTop - 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Brake tail-light
+        ctx.fillStyle = player.isBraking ? "#ef4444" : "#7f1d1d";
+        ctx.fillRect(-player.width / 2, bodyBottom - 11, 4, 5);
+
+        // Wheels
+        drawWheel(-player.width * 0.3, -player.wheelRadius, player.wheelRadius, player.wheelAngle);
+        drawWheel(player.width * 0.3, -player.wheelRadius, player.wheelRadius, player.wheelAngle);
+
+        ctx.restore();
+    }
+
     function drawTitleOverlay() {
         ctx.textAlign = "center";
 
@@ -315,7 +498,7 @@
 
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "15px system-ui, -apple-system, sans-serif";
-        ctx.fillText(`Phase 4 • Game Loop Active (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
+        ctx.fillText(`Phase 5 • Use ← / → or A / D to Accelerate & Brake (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
     }
 
     function render() {
@@ -327,6 +510,7 @@
         drawDustParticles();
         drawTrackBoundaries();
         drawTrack();
+        drawPlayer();
         drawTitleOverlay();
     }
 
