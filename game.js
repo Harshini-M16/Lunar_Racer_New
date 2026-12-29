@@ -117,8 +117,13 @@
         if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
             keys.jump = true;
         }
-        if ((e.key === "r" || e.key === "R") && raceFinished) {
+        if (e.key === "r" || e.key === "R") {
             resetRace();
+        }
+        if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+            if (!raceFinished) {
+                isPaused = !isPaused;
+            }
         }
         if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel < 5) {
             loadLevel(currentLevel + 1);
@@ -415,6 +420,7 @@
 
     let cameraX = 0;
     let raceFinished = false;
+    let isPaused = false;
     let raceTime = 0;
     let score = 0;
     let maxDistanceM = 0;
@@ -437,6 +443,7 @@
         player.isGrounded = true;
         cameraX = 0;
         raceFinished = false;
+        isPaused = false;
         raceTime = 0;
         score = 0;
         maxDistanceM = 0;
@@ -757,9 +764,11 @@
         if (dt > 0) {
             fps = Math.round(fps * 0.9 + (1 / dt) * 0.1);
         }
-        updateMovingHazards(dt, elapsedSeconds);
-        updatePlayer(dt);
-        animate(dt, elapsedSeconds);
+        if (!isPaused) {
+            updateMovingHazards(dt, elapsedSeconds);
+            updatePlayer(dt);
+            animate(dt, elapsedSeconds);
+        }
     }
 
     function drawSpaceSky() {
@@ -1183,6 +1192,28 @@
         ctx.restore();
     }
 
+    const hudButtons = {
+        pause: { x: 112, y: 18, w: 64, h: 24 },
+        restart: { x: 184, y: 18, w: 68, h: 24 }
+    };
+
+    canvas.addEventListener("click", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = LOGICAL_WIDTH / rect.width;
+        const scaleY = LOGICAL_HEIGHT / rect.height;
+        const cx = (e.clientX - rect.left) * scaleX;
+        const cy = (e.clientY - rect.top) * scaleY;
+
+        const p = hudButtons.pause;
+        if (cx >= p.x && cx <= p.x + p.w && cy >= p.y && cy <= p.y + p.h && !raceFinished) {
+            isPaused = !isPaused;
+        }
+        const r = hudButtons.restart;
+        if (cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h) {
+            resetRace();
+        }
+    });
+
     function formatTime(seconds) {
         const mins = Math.floor(seconds / 60);
         const secs = Math.floor(seconds % 60);
@@ -1224,6 +1255,21 @@
         ctx.fillStyle = "#e2e8f0";
         ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
         ctx.fillText(formatTime(raceTime), 32, 50);
+
+        // HUD Pause & Restart buttons
+        for (const [key, btn] of Object.entries(hudButtons)) {
+            ctx.fillStyle = key === "pause" && isPaused ? "rgba(56, 189, 248, 0.25)" : "rgba(30, 41, 59, 0.85)";
+            ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
+
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#e2e8f0";
+            ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+            const label = key === "pause" ? (isPaused ? "RESUME" : "PAUSE") : "RESTART";
+            ctx.fillText(label, btn.x + btn.w / 2, btn.y + 16);
+        }
 
         // Top-right: Speedometer bar
         const spdBarW = 130;
@@ -1300,6 +1346,33 @@
                 LOGICAL_HEIGHT / 2 + 32
             );
         }
+
+        if (isPaused && !raceFinished) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+            ctx.fillRect(LOGICAL_WIDTH / 2 - 170, LOGICAL_HEIGHT / 2 - 48, 340, 92);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(LOGICAL_WIDTH / 2 - 170, LOGICAL_HEIGHT / 2 - 48, 340, 92);
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.font = "bold 26px system-ui, -apple-system, sans-serif";
+            ctx.fillText("PAUSED", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 8);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.font = "14px system-ui, -apple-system, sans-serif";
+            ctx.fillText("Press P / Esc to Resume  •  R to Restart", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 22);
+        }
+
+        // Bottom keyboard instructions bar
+        ctx.fillStyle = "rgba(9, 13, 22, 0.78)";
+        ctx.fillRect(0, LOGICAL_HEIGHT - 24, LOGICAL_WIDTH, 24);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "12px system-ui, -apple-system, sans-serif";
+        ctx.fillText(
+            "Move: ←/→ or A/D   •   Jump: Space/W/↑   •   Balance: ←/→ (Air)   •   Pause: P   •   Restart: R   •   Levels: 1–5",
+            LOGICAL_WIDTH / 2,
+            LOGICAL_HEIGHT - 8
+        );
     }
 
     function render() {
