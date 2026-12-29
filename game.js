@@ -120,14 +120,17 @@
         if ((e.key === "r" || e.key === "R") && raceFinished) {
             resetRace();
         }
-        if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel === 1) {
-            loadLevel(2);
+        if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel < 3) {
+            loadLevel(currentLevel + 1);
         }
         if (e.key === "1") {
             loadLevel(1);
         }
         if (e.key === "2") {
             loadLevel(2);
+        }
+        if (e.key === "3") {
+            loadLevel(3);
         }
     });
 
@@ -221,6 +224,56 @@
         ]
     };
 
+    const LEVEL_3_DATA = {
+        name: "LEVEL 3: CRATER RUSH",
+        courseLength: 4200,
+        finishX: 4100,
+        segments: [
+            { type: "platform", x1: 24, y1: 430, x2: 180, y2: 430 },
+            { type: "slope", x1: 180, y1: 430, x2: 320, y2: 465 },
+            { type: "ramp", x1: 320, y1: 465, x2: 430, y2: 390 },
+            // Gap 1: 430 -> 560
+            { type: "platform", x1: 560, y1: 390, x2: 760, y2: 390 },
+            { type: "slope", x1: 760, y1: 390, x2: 910, y2: 455 },
+            { type: "ramp", x1: 910, y1: 455, x2: 1020, y2: 380 },
+            // Gap 2: 1020 -> 1160
+            { type: "platform", x1: 1160, y1: 380, x2: 1360, y2: 380 },
+            { type: "ramp", x1: 1360, y1: 380, x2: 1480, y2: 310 },
+            // Gap 3 (high canyon): 1480 -> 1630
+            { type: "platform", x1: 1630, y1: 310, x2: 1840, y2: 310 },
+            { type: "slope", x1: 1840, y1: 310, x2: 2050, y2: 450 },
+            { type: "platform", x1: 2050, y1: 450, x2: 2260, y2: 450 },
+            // Gap 4: 2260 -> 2400
+            { type: "ramp", x1: 2400, y1: 430, x2: 2530, y2: 355 },
+            { type: "platform", x1: 2530, y1: 355, x2: 2770, y2: 355 },
+            // Gap 5: 2770 -> 2915
+            { type: "slope", x1: 2915, y1: 355, x2: 3100, y2: 440 },
+            { type: "ramp", x1: 3100, y1: 440, x2: 3230, y2: 365 },
+            // Gap 6 (final sprint): 3230 -> 3380
+            { type: "platform", x1: 3380, y1: 365, x2: 3660, y2: 365 },
+            { type: "slope", x1: 3660, y1: 365, x2: 3820, y2: 410 },
+            { type: "platform", x1: 3820, y1: 410, x2: 4176, y2: 410 }
+        ],
+        obstacles: [
+            { type: "crater", x: 640, y: 390, width: 52, height: 8 },
+            { type: "crater", x: 1250, y: 380, width: 50, height: 8 },
+            { type: "barrier", x: 1730, y: 310, width: 18, height: 34 },
+            { type: "crater", x: 2150, y: 450, width: 54, height: 8 },
+            { type: "rock", x: 2650, y: 355, width: 32, height: 24 },
+            { type: "crater", x: 3490, y: 365, width: 52, height: 8 },
+            { type: "barrier", x: 3930, y: 410, width: 18, height: 34 }
+        ],
+        hazards: [
+            { type: "drone", baseX: 495, baseY: 330, x: 495, y: 330, width: 32, height: 18, rangeX: 45, rangeY: 25, speed: 2.8, phase: 0 },
+            { type: "rollingBoulder", minX: 1180, maxX: 1340, x: 1340, y: 380, radius: 14, vx: -100, angle: 0 },
+            { type: "laserGate", x: 1790, y: 310, width: 12, height: 68, cycleTime: 2.0, activeRatio: 0.55, isActive: true },
+            { type: "drone", baseX: 2330, baseY: 360, x: 2330, y: 360, width: 32, height: 18, rangeX: 55, rangeY: 28, speed: 3.0, phase: 1.2 },
+            { type: "rollingBoulder", minX: 2550, maxX: 2740, x: 2550, y: 355, radius: 14, vx: 105, angle: 0 },
+            { type: "laserGate", x: 3580, y: 365, width: 12, height: 68, cycleTime: 1.9, activeRatio: 0.55, isActive: true },
+            { type: "rollingBoulder", minX: 3850, maxX: 4030, x: 4030, y: 410, radius: 14, vx: -105, angle: 0 }
+        ]
+    };
+
     const LEVEL_1_DATA = {
         name: "LEVEL 1: LUNAR TRAINING CIRCUIT",
         courseLength: 3600,
@@ -232,7 +285,7 @@
 
     function loadLevel(num) {
         currentLevel = num;
-        const data = num === 2 ? LEVEL_2_DATA : LEVEL_1_DATA;
+        const data = num === 3 ? LEVEL_3_DATA : num === 2 ? LEVEL_2_DATA : LEVEL_1_DATA;
         levelName = data.name;
         COURSE_LENGTH = data.courseLength;
         FINISH_X = data.finishX;
@@ -1138,7 +1191,7 @@
             ctx.fillStyle = "#e2e8f0";
             ctx.font = "14px system-ui, -apple-system, sans-serif";
             ctx.fillText(
-                currentLevel === 1 ? "Press N for Level 2  •  R to Replay" : "Press R to Race Again  •  1 for Level 1",
+                currentLevel < 3 ? `Press N for Level ${currentLevel + 1}  •  R to Replay` : "All Levels Complete! Press R to Replay  •  1-3 to Select",
                 LOGICAL_WIDTH / 2,
                 LOGICAL_HEIGHT / 2 + 32
             );
