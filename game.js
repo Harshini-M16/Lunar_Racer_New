@@ -120,7 +120,7 @@
         if ((e.key === "r" || e.key === "R") && raceFinished) {
             resetRace();
         }
-        if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel < 4) {
+        if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel < 5) {
             loadLevel(currentLevel + 1);
         }
         if (e.key === "1") {
@@ -134,6 +134,9 @@
         }
         if (e.key === "4") {
             loadLevel(4);
+        }
+        if (e.key === "5") {
+            loadLevel(5);
         }
     });
 
@@ -323,6 +326,58 @@
         ]
     };
 
+    const LEVEL_5_DATA = {
+        name: "LEVEL 5: LUNAR EXTREME RACE",
+        courseLength: 4800,
+        finishX: 4700,
+        segments: [
+            { type: "platform", x1: 24, y1: 430, x2: 180, y2: 430 },
+            { type: "ramp", x1: 180, y1: 430, x2: 300, y2: 350 },
+            // Gap 1 (large): 300 -> 465
+            { type: "platform", x1: 465, y1: 350, x2: 660, y2: 350 },
+            { type: "ramp", x1: 660, y1: 350, x2: 785, y2: 265 },
+            // Gap 2 (extreme high): 785 -> 960
+            { type: "platform", x1: 960, y1: 265, x2: 1170, y2: 265 },
+            { type: "slope", x1: 1170, y1: 265, x2: 1380, y2: 430 },
+            { type: "ramp", x1: 1380, y1: 430, x2: 1500, y2: 360 },
+            // Gap 3: 1500 -> 1675
+            { type: "platform", x1: 1675, y1: 360, x2: 1900, y2: 360 },
+            { type: "slope", x1: 1900, y1: 360, x2: 2080, y2: 445 },
+            // Gap 4 (challenging): 2080 -> 2245
+            { type: "ramp", x1: 2245, y1: 425, x2: 2380, y2: 335 },
+            { type: "platform", x1: 2380, y1: 335, x2: 2620, y2: 335 },
+            { type: "ramp", x1: 2620, y1: 335, x2: 2745, y2: 255 },
+            // Gap 5 (skyline leap): 2745 -> 2930
+            { type: "platform", x1: 2930, y1: 255, x2: 3160, y2: 255 },
+            { type: "slope", x1: 3160, y1: 255, x2: 3400, y2: 425 },
+            // Gap 6: 3400 -> 3570
+            { type: "ramp", x1: 3570, y1: 425, x2: 3710, y2: 345 },
+            { type: "platform", x1: 3710, y1: 345, x2: 3980, y2: 345 },
+            // Gap 7 (final extreme jump): 3980 -> 4160
+            { type: "slope", x1: 4160, y1: 355, x2: 4360, y2: 410 },
+            { type: "platform", x1: 4360, y1: 410, x2: 4776, y2: 410 }
+        ],
+        obstacles: [
+            { type: "barrier", x: 560, y: 350, width: 18, height: 34 },
+            { type: "crater", x: 1060, y: 265, width: 54, height: 8 },
+            { type: "rock", x: 1780, y: 360, width: 32, height: 24 },
+            { type: "barrier", x: 2490, y: 335, width: 18, height: 34 },
+            { type: "crater", x: 3040, y: 255, width: 54, height: 8 },
+            { type: "barrier", x: 3830, y: 345, width: 18, height: 34 },
+            { type: "rock", x: 4480, y: 410, width: 32, height: 24 }
+        ],
+        hazards: [
+            { type: "drone", baseX: 385, baseY: 300, x: 385, y: 300, width: 32, height: 18, rangeX: 50, rangeY: 26, speed: 3.2, phase: 0 },
+            { type: "drone", baseX: 870, baseY: 215, x: 870, y: 215, width: 32, height: 18, rangeX: 55, rangeY: 28, speed: 3.4, phase: 1.3 },
+            { type: "rollingBoulder", minX: 1700, maxX: 1880, x: 1880, y: 360, radius: 14, vx: -115, angle: 0 },
+            { type: "laserGate", x: 2550, y: 335, width: 12, height: 68, cycleTime: 1.75, activeRatio: 0.55, isActive: true },
+            { type: "drone", baseX: 2835, baseY: 210, x: 2835, y: 210, width: 32, height: 18, rangeX: 55, rangeY: 26, speed: 3.5, phase: 0.7 },
+            { type: "rollingBoulder", minX: 3730, maxX: 3950, x: 3730, y: 345, radius: 14, vx: 120, angle: 0 },
+            { type: "laserGate", x: 3900, y: 345, width: 12, height: 68, cycleTime: 1.7, activeRatio: 0.55, isActive: true },
+            { type: "rollingBoulder", minX: 4400, maxX: 4620, x: 4620, y: 410, radius: 14, vx: -125, angle: 0 }
+        ]
+    };
+
     const LEVEL_1_DATA = {
         name: "LEVEL 1: LUNAR TRAINING CIRCUIT",
         courseLength: 3600,
@@ -334,7 +389,7 @@
 
     function loadLevel(num) {
         currentLevel = num;
-        const data = num === 4 ? LEVEL_4_DATA : num === 3 ? LEVEL_3_DATA : num === 2 ? LEVEL_2_DATA : LEVEL_1_DATA;
+        const data = num === 5 ? LEVEL_5_DATA : num === 4 ? LEVEL_4_DATA : num === 3 ? LEVEL_3_DATA : num === 2 ? LEVEL_2_DATA : LEVEL_1_DATA;
         levelName = data.name;
         COURSE_LENGTH = data.courseLength;
         FINISH_X = data.finishX;
@@ -1240,7 +1295,7 @@
             ctx.fillStyle = "#e2e8f0";
             ctx.font = "14px system-ui, -apple-system, sans-serif";
             ctx.fillText(
-                currentLevel < 4 ? `Press N for Level ${currentLevel + 1}  •  R to Replay` : "All Levels Complete! Press R to Replay  •  1-4 to Select",
+                currentLevel < 5 ? `Press N for Level ${currentLevel + 1}  •  R to Replay` : "All 5 Levels Complete! Press R to Replay  •  1-5 to Select",
                 LOGICAL_WIDTH / 2,
                 LOGICAL_HEIGHT / 2 + 32
             );
