@@ -109,12 +109,17 @@
         friction: 140,
         maxSpeed: 280,
         maxReverse: -110,
-        gravity: 520,
-        jumpForce: -290,
+        gravity: 340,
+        jumpForce: -245,
+        airControl: 0.35,
+        landingOffset: 0,
+        landingVel: 0,
         isGrounded: true,
         isAccelerating: false,
         isBraking: false
     };
+
+    const landingDust = [];
 
     let lastTime = 0;
     let fps = 60;
@@ -148,21 +153,37 @@
         return null;
     }
 
+    function spawnLandingDust(x, y, count) {
+        for (let i = 0; i < count; i++) {
+            landingDust.push({
+                x: x + (Math.random() - 0.5) * 28,
+                y: y - 2,
+                vx: (Math.random() - 0.5) * 70,
+                vy: -(Math.random() * 45 + 15),
+                radius: Math.random() * 2.5 + 1.2,
+                life: 0.45 + Math.random() * 0.25,
+                maxLife: 0.7
+            });
+        }
+    }
+
     function updatePlayer(dt) {
         player.isAccelerating = keys.right;
         player.isBraking = keys.left;
 
+        const controlFactor = player.isGrounded ? 1 : player.airControl;
+
         if (player.isAccelerating) {
-            player.vx += player.accel * dt;
+            player.vx += player.accel * controlFactor * dt;
         } else if (player.isBraking) {
             if (player.vx > 0) {
-                player.vx -= player.brakeDecel * dt;
+                player.vx -= player.brakeDecel * controlFactor * dt;
                 if (player.vx < 0) player.vx = 0;
             } else {
-                player.vx -= player.accel * 0.6 * dt;
+                player.vx -= player.accel * 0.6 * controlFactor * dt;
             }
-        } else {
-            // Natural rolling friction
+        } else if (player.isGrounded) {
+            // Natural rolling friction only when grounded
             if (player.vx > 0) {
                 player.vx = Math.max(0, player.vx - player.friction * dt);
             } else if (player.vx < 0) {
@@ -190,9 +211,15 @@
         if (keys.jump && player.isGrounded) {
             player.vy = player.jumpForce;
             player.isGrounded = false;
+            spawnLandingDust(player.x, player.y, 6);
         }
 
-        // Apply lunar gravity
+        // Variable jump height: release jump early for a shorter hop
+        if (!keys.jump && player.vy < -80) {
+            player.vy *= Math.pow(0.4, dt * 8);
+        }
+
+        // Apply low lunar gravity
         player.vy += player.gravity * dt;
         const prevY = player.y;
         player.y += player.vy * dt;
@@ -200,13 +227,38 @@
         // Check track surface collision when falling or grounded
         const surface = getTrackSurfaceAt(player.x);
         if (surface && player.vy >= 0 && prevY <= surface.y + 10 && player.y >= surface.y) {
+            if (!player.isGrounded && player.vy > 60) {
+                // Suspension compression & dust burst on landing
+                player.landingVel = Math.min(player.vy * 0.12, 28);
+                spawnLandingDust(player.x, surface.y, Math.min(12, Math.floor(player.vy / 25)));
+            }
             player.y = surface.y;
             player.vy = 0;
             player.isGrounded = true;
             player.tilt += (surface.angle - player.tilt) * Math.min(1, dt * 15);
         } else {
             player.isGrounded = false;
-            player.tilt += (0 - player.tilt) * Math.min(1, dt * 5);
+            player.tilt += (0 - player.tilt) * Math.min(1, dt * 4);
+        }
+
+        // Spring-damped suspension recovery
+        player.landingOffset += player.landingVel * dt * 10;
+        player.landingVel += (-player.landingOffset * 18 - player.landingVel * 8) * dt;
+        if (Math.abs(player.landingOffset) < 0.05 && Math.abs(player.landingVel) < 0.05) {
+            player.landingOffset = 0;
+            player.landingVel = 0;
+        }
+
+        // Update landing dust particles
+        for (let i = landingDust.length - 1; i >= 0; i--) {
+            const d = landingDust[i];
+            d.x += d.vx * dt;
+            d.y += d.vy * dt;
+            d.vy += player.gravity * 0.5 * dt;
+            d.life -= dt;
+            if (d.life <= 0) {
+                landingDust.splice(i, 1);
+            }
         }
 
         // Respawn at start if fallen below the screen
@@ -216,6 +268,8 @@
             player.vx = 0;
             player.vy = 0;
             player.tilt = 0;
+            player.landingOffset = 0;
+            player.landingVel = 0;
             player.isGrounded = true;
         }
     }
@@ -473,9 +527,21 @@
         ctx.restore();
     }
 
+    function drawLandingDust() {
+        for (const d of landingDust) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, d.life / d.maxLife) * 0.7;
+            ctx.fillStyle = "#cbd5e1";
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
     function drawPlayer() {
         ctx.save();
-        ctx.translate(player.x, player.y);
+        ctx.translate(player.x, player.y + player.landingOffset);
         ctx.rotate(player.tilt);
 
         const bodyBottom = -player.wheelRadius;
@@ -536,7 +602,7 @@
 
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "15px system-ui, -apple-system, sans-serif";
-        ctx.fillText(`Phase 6 • Move: ←/→ or A/D • Jump: Space/W/↑ (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
+        ctx.fillText(`Phase 7 • Low-Gravity Physics (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
     }
 
     function render() {
@@ -548,6 +614,7 @@
         drawDustParticles();
         drawTrackBoundaries();
         drawTrack();
+        drawLandingDust();
         drawPlayer();
         drawTitleOverlay();
     }
