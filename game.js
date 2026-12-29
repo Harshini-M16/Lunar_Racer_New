@@ -98,6 +98,123 @@
         alpha: Math.random() * 0.35 + 0.1
     }));
 
+    // Web Audio API synthesized sound & music engine
+    const audio = (() => {
+        let ctxAudio = null;
+        let isMuted = false;
+        let engineOsc = null;
+        let engineGain = null;
+        let musicTimer = null;
+        const musicNotes = [130.81, 164.81, 196.0, 246.94, 196.0, 164.81];
+        let noteIdx = 0;
+
+        function init() {
+            if (ctxAudio) {
+                if (ctxAudio.state === "suspended") ctxAudio.resume();
+                return;
+            }
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            ctxAudio = new AudioCtx();
+
+            // Continuous engine hum
+            engineOsc = ctxAudio.createOscillator();
+            engineGain = ctxAudio.createGain();
+            engineOsc.type = "triangle";
+            engineOsc.frequency.value = 55;
+            engineGain.gain.value = 0;
+            engineOsc.connect(engineGain);
+            engineGain.connect(ctxAudio.destination);
+            engineOsc.start();
+
+            // Ambient space music arpeggio
+            musicTimer = setInterval(() => {
+                if (!ctxAudio || isMuted || gameState !== "playing") return;
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+                osc.type = "sine";
+                osc.frequency.value = musicNotes[noteIdx % musicNotes.length];
+                noteIdx++;
+                const now = ctxAudio.currentTime;
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.035, now + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+                osc.connect(gain);
+                gain.connect(ctxAudio.destination);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            }, 480);
+        }
+
+        function updateEngine(speedRatio, active) {
+            if (!ctxAudio || !engineOsc || !engineGain) return;
+            const now = ctxAudio.currentTime;
+            if (isMuted || !active) {
+                engineGain.gain.setTargetAtTime(0, now, 0.05);
+            } else {
+                engineOsc.frequency.setTargetAtTime(52 + speedRatio * 78, now, 0.05);
+                engineGain.gain.setTargetAtTime(0.02 + speedRatio * 0.04, now, 0.05);
+            }
+        }
+
+        function playJump() {
+            if (!ctxAudio || isMuted) return;
+            const osc = ctxAudio.createOscillator();
+            const gain = ctxAudio.createGain();
+            const now = ctxAudio.currentTime;
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(480, now + 0.16);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(gain);
+            gain.connect(ctxAudio.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+        }
+
+        function playCollision() {
+            if (!ctxAudio || isMuted) return;
+            const osc = ctxAudio.createOscillator();
+            const gain = ctxAudio.createGain();
+            const now = ctxAudio.currentTime;
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(130, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.connect(gain);
+            gain.connect(ctxAudio.destination);
+            osc.start(now);
+            osc.stop(now + 0.25);
+        }
+
+        function playVictory() {
+            if (!ctxAudio || isMuted) return;
+            const notes = [261.63, 329.63, 392.0, 523.25];
+            notes.forEach((freq, i) => {
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+                const start = ctxAudio.currentTime + i * 0.1;
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(freq, start);
+                gain.gain.setValueAtTime(0.08, start);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+                osc.connect(gain);
+                gain.connect(ctxAudio.destination);
+                osc.start(start);
+                osc.stop(start + 0.26);
+            });
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            return isMuted;
+        }
+
+        return { init, updateEngine, playJump, playCollision, playVictory, toggleMute };
+    })();
+
     const keys = {
         right: false,
         left: false,
@@ -105,8 +222,12 @@
     };
 
     window.addEventListener("keydown", (e) => {
+        audio.init();
         if (["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
             e.preventDefault();
+        }
+        if (e.key === "m" || e.key === "M") {
+            audio.toggleMute();
         }
         if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
             keys.right = true;
@@ -537,6 +658,7 @@
                 player.isGrounded = false;
                 player.hitCooldown = 0.5;
                 spawnLandingDust(obs.x, obs.y, 10);
+                audio.playCollision();
             }
         }
 
@@ -610,6 +732,7 @@
             player.vy = player.jumpForce;
             player.isGrounded = false;
             spawnLandingDust(player.x, player.y, 6);
+            audio.playJump();
         }
 
         // Variable jump height: release jump early for a shorter hop
@@ -739,6 +862,7 @@
         if (!raceFinished && player.x >= FINISH_X) {
             raceFinished = true;
             gameState = "victory";
+            audio.playVictory();
             if (currentLevel < 5) {
                 unlockedLevel = Math.max(unlockedLevel, currentLevel + 1);
             }
@@ -779,8 +903,12 @@
             updateMovingHazards(dt, elapsedSeconds);
             updatePlayer(dt);
             animate(dt, elapsedSeconds);
-        } else if (gameState === "start") {
-            animate(dt, elapsedSeconds);
+            audio.updateEngine(Math.min(1, Math.abs(player.vx) / player.maxSpeed), true);
+        } else {
+            audio.updateEngine(0, false);
+            if (gameState === "start") {
+                animate(dt, elapsedSeconds);
+            }
         }
     }
 
@@ -1194,6 +1322,18 @@
         ctx.closePath();
         ctx.fill();
 
+        // Headlight beam
+        const beamGrad = ctx.createLinearGradient(player.width / 2, bodyBottom - 10, player.width / 2 + 85, bodyBottom - 10);
+        beamGrad.addColorStop(0, "rgba(186, 230, 253, 0.35)");
+        beamGrad.addColorStop(1, "rgba(186, 230, 253, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(player.width / 2, bodyBottom - 12);
+        ctx.lineTo(player.width / 2 + 85, bodyBottom - 26);
+        ctx.lineTo(player.width / 2 + 85, bodyBottom + 2);
+        ctx.closePath();
+        ctx.fill();
+
         // Brake tail-light
         ctx.fillStyle = player.isBraking ? "#ef4444" : "#7f1d1d";
         ctx.fillRect(-player.width / 2, bodyBottom - 11, 4, 5);
@@ -1418,7 +1558,7 @@
         ctx.fillStyle = "#94a3b8";
         ctx.font = "12px system-ui, -apple-system, sans-serif";
         ctx.fillText(
-            "Move: ←/→ or A/D   •   Jump: Space/W/↑   •   Balance: ←/→ (Air)   •   Pause: P   •   Restart: R   •   Levels: 1–5",
+            "Move: ←/→ or A/D   •   Jump: Space/W/↑   •   Balance: ←/→ (Air)   •   Pause: P   •   Restart: R   •   Mute: M   •   Levels: 1–5",
             LOGICAL_WIDTH / 2,
             LOGICAL_HEIGHT - 8
         );
