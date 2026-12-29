@@ -115,33 +115,37 @@
             keys.left = true;
         }
         if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
-            keys.jump = true;
+            if (gameState === "start") {
+                gameState = "playing";
+            } else if (gameState === "failure") {
+                resetRace();
+            } else {
+                keys.jump = true;
+            }
+        }
+        if (e.key === "Enter" && gameState === "start") {
+            gameState = "playing";
         }
         if (e.key === "r" || e.key === "R") {
             resetRace();
         }
         if (e.key === "p" || e.key === "P" || e.key === "Escape") {
-            if (!raceFinished) {
-                isPaused = !isPaused;
+            if (gameState === "playing") {
+                gameState = "paused";
+                isPaused = true;
+            } else if (gameState === "paused") {
+                gameState = "playing";
+                isPaused = false;
             }
         }
-        if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel < 5) {
+        if ((e.key === "n" || e.key === "N") && gameState === "victory" && currentLevel < 5) {
             loadLevel(currentLevel + 1);
         }
-        if (e.key === "1") {
-            loadLevel(1);
-        }
-        if (e.key === "2") {
-            loadLevel(2);
-        }
-        if (e.key === "3") {
-            loadLevel(3);
-        }
-        if (e.key === "4") {
-            loadLevel(4);
-        }
-        if (e.key === "5") {
-            loadLevel(5);
+        if (["1", "2", "3", "4", "5"].includes(e.key)) {
+            const lvl = Number(e.key);
+            if (lvl <= unlockedLevel) {
+                loadLevel(lvl);
+            }
         }
     });
 
@@ -419,6 +423,8 @@
     ];
 
     let cameraX = 0;
+    let gameState = "start"; // "start" | "playing" | "paused" | "victory" | "failure"
+    let unlockedLevel = 1;
     let raceFinished = false;
     let isPaused = false;
     let raceTime = 0;
@@ -442,6 +448,7 @@
         player.hitCooldown = 0;
         player.isGrounded = true;
         cameraX = 0;
+        gameState = "playing";
         raceFinished = false;
         isPaused = false;
         raceTime = 0;
@@ -723,14 +730,18 @@
             }
         }
 
-        // Respawn at start if fallen below the screen
+        // Trigger failure state if fallen into a lunar chasm
         if (player.y > LOGICAL_HEIGHT + 60) {
-            resetRace();
+            gameState = "failure";
         }
 
-        // Check finish line
+        // Check finish line -> victory state & unlock next level
         if (!raceFinished && player.x >= FINISH_X) {
             raceFinished = true;
+            gameState = "victory";
+            if (currentLevel < 5) {
+                unlockedLevel = Math.max(unlockedLevel, currentLevel + 1);
+            }
         }
 
         // Smooth camera follow (keeps player around 30% from left edge)
@@ -764,9 +775,11 @@
         if (dt > 0) {
             fps = Math.round(fps * 0.9 + (1 / dt) * 0.1);
         }
-        if (!isPaused) {
+        if (gameState === "playing") {
             updateMovingHazards(dt, elapsedSeconds);
             updatePlayer(dt);
+            animate(dt, elapsedSeconds);
+        } else if (gameState === "start") {
             animate(dt, elapsedSeconds);
         }
     }
@@ -1345,6 +1358,42 @@
                 LOGICAL_WIDTH / 2,
                 LOGICAL_HEIGHT / 2 + 32
             );
+        }
+
+        if (gameState === "start") {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+            ctx.fillRect(LOGICAL_WIDTH / 2 - 210, LOGICAL_HEIGHT / 2 - 65, 420, 130);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(LOGICAL_WIDTH / 2 - 210, LOGICAL_HEIGHT / 2 - 65, 420, 130);
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
+            ctx.fillText("READY TO RACE", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 22);
+            ctx.fillStyle = "#cbd5e1";
+            ctx.font = "14px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`${levelName}  •  Unlocked: 1–${unlockedLevel}`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 8);
+            ctx.fillStyle = "#22c55e";
+            ctx.font = "bold 15px system-ui, -apple-system, sans-serif";
+            ctx.fillText("Press SPACE or ENTER to Start", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 38);
+        }
+
+        if (gameState === "failure") {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+            ctx.fillRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 55, 380, 105);
+            ctx.strokeStyle = "#ef4444";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 55, 380, 105);
+
+            ctx.fillStyle = "#ef4444";
+            ctx.font = "bold 26px system-ui, -apple-system, sans-serif";
+            ctx.fillText("MISSION FAILED", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 14);
+            ctx.fillStyle = "#cbd5e1";
+            ctx.font = "14px system-ui, -apple-system, sans-serif";
+            ctx.fillText("Fell into a Lunar Chasm!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 12);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.font = "bold 14px system-ui, -apple-system, sans-serif";
+            ctx.fillText("Press R or SPACE for Instant Restart", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 36);
         }
 
         if (isPaused && !raceFinished) {
