@@ -63,15 +63,22 @@
 
     const keys = {
         right: false,
-        left: false
+        left: false,
+        jump: false
     };
 
     window.addEventListener("keydown", (e) => {
+        if (["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
+            e.preventDefault();
+        }
         if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
             keys.right = true;
         }
         if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
             keys.left = true;
+        }
+        if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+            keys.jump = true;
         }
     });
 
@@ -82,12 +89,16 @@
         if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
             keys.left = false;
         }
+        if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+            keys.jump = false;
+        }
     });
 
     const player = {
         x: 70,
         y: 430,
         vx: 0,
+        vy: 0,
         width: 54,
         height: 22,
         wheelRadius: 8,
@@ -98,6 +109,9 @@
         friction: 140,
         maxSpeed: 280,
         maxReverse: -110,
+        gravity: 520,
+        jumpForce: -290,
+        isGrounded: true,
         isAccelerating: false,
         isBraking: false
     };
@@ -172,13 +186,37 @@
         // Rotate wheels based on horizontal velocity
         player.wheelAngle += (player.vx * dt) / player.wheelRadius;
 
-        // Align with track surface when on a segment
+        // Jump when grounded
+        if (keys.jump && player.isGrounded) {
+            player.vy = player.jumpForce;
+            player.isGrounded = false;
+        }
+
+        // Apply lunar gravity
+        player.vy += player.gravity * dt;
+        const prevY = player.y;
+        player.y += player.vy * dt;
+
+        // Check track surface collision when falling or grounded
         const surface = getTrackSurfaceAt(player.x);
-        if (surface) {
+        if (surface && player.vy >= 0 && prevY <= surface.y + 10 && player.y >= surface.y) {
             player.y = surface.y;
-            player.tilt = surface.angle;
+            player.vy = 0;
+            player.isGrounded = true;
+            player.tilt += (surface.angle - player.tilt) * Math.min(1, dt * 15);
         } else {
+            player.isGrounded = false;
+            player.tilt += (0 - player.tilt) * Math.min(1, dt * 5);
+        }
+
+        // Respawn at start if fallen below the screen
+        if (player.y > LOGICAL_HEIGHT + 60) {
+            player.x = 70;
+            player.y = 430;
+            player.vx = 0;
+            player.vy = 0;
             player.tilt = 0;
+            player.isGrounded = true;
         }
     }
 
@@ -498,7 +536,7 @@
 
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "15px system-ui, -apple-system, sans-serif";
-        ctx.fillText(`Phase 5 • Use ← / → or A / D to Accelerate & Brake (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
+        ctx.fillText(`Phase 6 • Move: ←/→ or A/D • Jump: Space/W/↑ (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
     }
 
     function render() {
