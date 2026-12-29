@@ -12,59 +12,187 @@
     const LOGICAL_WIDTH = canvas.width;
     const LOGICAL_HEIGHT = canvas.height;
 
-    const stars = Array.from({ length: 80 }, () => ({
+    const stars = Array.from({ length: 120 }, () => ({
         x: Math.random() * LOGICAL_WIDTH,
         y: Math.random() * (LOGICAL_HEIGHT * 0.72),
-        radius: Math.random() * 1.6 + 0.5,
+        radius: Math.random() * 1.7 + 0.4,
         alpha: Math.random() * 0.6 + 0.3,
-        twinkleSpeed: Math.random() * 1.5 + 0.5
+        twinkleSpeed: Math.random() * 1.8 + 0.4,
+        color: Math.random() > 0.85 ? "#bae6fd" : Math.random() > 0.9 ? "#fde68a" : "#e2e8f0"
     }));
+
+    const craters = [
+        { x: 130, y: 465, rx: 38, ry: 11 },
+        { x: 290, y: 495, rx: 24, ry: 7 },
+        { x: 470, y: 455, rx: 52, ry: 14 },
+        { x: 675, y: 488, rx: 32, ry: 9 },
+        { x: 845, y: 462, rx: 44, ry: 12 }
+    ];
 
     let lastTime = 0;
 
     function update(dt, elapsedSeconds) {
         for (const star of stars) {
-            star.alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(elapsedSeconds * star.twinkleSpeed + star.x));
+            star.alpha = 0.3 + 0.6 * (0.5 + 0.5 * Math.sin(elapsedSeconds * star.twinkleSpeed + star.x));
         }
     }
 
-    function drawBackground() {
+    function drawSpaceSky() {
         const skyGradient = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
-        skyGradient.addColorStop(0, "#05070d");
-        skyGradient.addColorStop(0.7, "#0d1526");
-        skyGradient.addColorStop(1, "#182238");
+        skyGradient.addColorStop(0, "#03050a");
+        skyGradient.addColorStop(0.45, "#091020");
+        skyGradient.addColorStop(0.75, "#111c33");
+        skyGradient.addColorStop(1, "#1a2742");
 
         ctx.fillStyle = skyGradient;
         ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+        // Subtle nebula glow
+        const nebula = ctx.createRadialGradient(240, 140, 20, 240, 140, 260);
+        nebula.addColorStop(0, "rgba(56, 189, 248, 0.08)");
+        nebula.addColorStop(0.5, "rgba(99, 102, 241, 0.04)");
+        nebula.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = nebula;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
         for (const star of stars) {
+            ctx.save();
+            ctx.globalAlpha = star.alpha;
+            ctx.fillStyle = star.color;
             ctx.beginPath();
             ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(226, 232, 240, ${star.alpha.toFixed(2)})`;
             ctx.fill();
+            ctx.restore();
         }
     }
 
-    function drawLunarSurface() {
-        const horizonY = LOGICAL_HEIGHT * 0.76;
+    function drawPlanets() {
+        // Distant ringed planet (top right)
+        const px = 760;
+        const py = 125;
+        const pr = 44;
 
-        ctx.fillStyle = "#2b3547";
+        // Atmospheric glow
+        const glow = ctx.createRadialGradient(px, py, pr * 0.8, px, py, pr * 2.1);
+        glow.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+        glow.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(px, py, pr * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Planet body
+        const planetGrad = ctx.createLinearGradient(px - pr, py - pr, px + pr, py + pr);
+        planetGrad.addColorStop(0, "#7dd3fc");
+        planetGrad.addColorStop(0.55, "#0284c7");
+        planetGrad.addColorStop(1, "#0f172a");
+        ctx.fillStyle = planetGrad;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Planet ring
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(-0.28);
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pr * 1.85, pr * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Smaller distant moon (upper left)
+        const mx = 175;
+        const my = 95;
+        const mr = 20;
+        const moonGrad = ctx.createLinearGradient(mx - mr, my - mr, mx + mr, my + mr);
+        moonGrad.addColorStop(0, "#fde68a");
+        moonGrad.addColorStop(0.6, "#d97706");
+        moonGrad.addColorStop(1, "#1e293b");
+        ctx.fillStyle = moonGrad;
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    function drawMountains() {
+        // Far mountain range
+        ctx.fillStyle = "#192338";
+        ctx.beginPath();
+        ctx.moveTo(0, LOGICAL_HEIGHT * 0.78);
+        ctx.lineTo(90, 315);
+        ctx.lineTo(195, 365);
+        ctx.lineTo(310, 285);
+        ctx.lineTo(430, 355);
+        ctx.lineTo(560, 295);
+        ctx.lineTo(680, 360);
+        ctx.lineTo(810, 300);
+        ctx.lineTo(960, 355);
+        ctx.lineTo(960, LOGICAL_HEIGHT);
+        ctx.lineTo(0, LOGICAL_HEIGHT);
+        ctx.closePath();
+        ctx.fill();
+
+        // Mid-ground mountain range
+        ctx.fillStyle = "#222e46";
+        ctx.beginPath();
+        ctx.moveTo(0, LOGICAL_HEIGHT * 0.8);
+        ctx.lineTo(65, 365);
+        ctx.lineTo(160, 392);
+        ctx.lineTo(255, 338);
+        ctx.lineTo(370, 395);
+        ctx.lineTo(495, 345);
+        ctx.lineTo(615, 390);
+        ctx.lineTo(745, 342);
+        ctx.lineTo(875, 385);
+        ctx.lineTo(960, 355);
+        ctx.lineTo(960, LOGICAL_HEIGHT);
+        ctx.lineTo(0, LOGICAL_HEIGHT);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    function drawLunarSurface() {
+        const horizonY = LOGICAL_HEIGHT * 0.77;
+
+        const groundGrad = ctx.createLinearGradient(0, horizonY, 0, LOGICAL_HEIGHT);
+        groundGrad.addColorStop(0, "#3b475e");
+        groundGrad.addColorStop(1, "#1e2636");
+
+        ctx.fillStyle = groundGrad;
         ctx.beginPath();
         ctx.moveTo(0, LOGICAL_HEIGHT);
         ctx.lineTo(0, horizonY);
-        ctx.quadraticCurveTo(LOGICAL_WIDTH * 0.25, horizonY - 22, LOGICAL_WIDTH * 0.5, horizonY + 8);
-        ctx.quadraticCurveTo(LOGICAL_WIDTH * 0.75, horizonY + 34, LOGICAL_WIDTH, horizonY - 10);
+        ctx.quadraticCurveTo(LOGICAL_WIDTH * 0.25, horizonY - 18, LOGICAL_WIDTH * 0.5, horizonY + 8);
+        ctx.quadraticCurveTo(LOGICAL_WIDTH * 0.75, horizonY + 28, LOGICAL_WIDTH, horizonY - 8);
         ctx.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = "#475569";
+        // Horizon rim highlight
+        ctx.strokeStyle = "#64748b";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(0, horizonY);
-        ctx.quadraticCurveTo(LOGICAL_WIDTH * 0.25, horizonY - 22, LOGICAL_WIDTH * 0.5, horizonY + 8);
-        ctx.quadraticCurveTo(LOGICAL_WIDTH * 0.75, horizonY + 34, LOGICAL_WIDTH, horizonY - 10);
+        ctx.quadraticCurveTo(LOGICAL_WIDTH * 0.25, horizonY - 18, LOGICAL_WIDTH * 0.5, horizonY + 8);
+        ctx.quadraticCurveTo(LOGICAL_WIDTH * 0.75, horizonY + 28, LOGICAL_WIDTH, horizonY - 8);
         ctx.stroke();
+
+        // Craters
+        for (const crater of craters) {
+            // Outer rim
+            ctx.fillStyle = "#475569";
+            ctx.beginPath();
+            ctx.ellipse(crater.x, crater.y, crater.rx, crater.ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Inner shadow
+            ctx.fillStyle = "#1a2232";
+            ctx.beginPath();
+            ctx.ellipse(crater.x, crater.y + 1.5, crater.rx * 0.84, crater.ry * 0.76, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
     }
 
     function drawTitleOverlay() {
@@ -72,16 +200,18 @@
 
         ctx.fillStyle = "#38bdf8";
         ctx.font = "bold 52px system-ui, -apple-system, sans-serif";
-        ctx.fillText("LUNAR RACER", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.38);
+        ctx.fillText("LUNAR RACER", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.36);
 
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "18px system-ui, -apple-system, sans-serif";
-        ctx.fillText("Canvas Initialized • Phase 1 Ready", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.48);
+        ctx.fillText("Phase 2 • Lunar Environment Ready", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.45);
     }
 
     function render() {
         ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-        drawBackground();
+        drawSpaceSky();
+        drawPlanets();
+        drawMountains();
         drawLunarSurface();
         drawTitleOverlay();
     }
