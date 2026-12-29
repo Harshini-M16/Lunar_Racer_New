@@ -165,6 +165,7 @@
     let cameraX = 0;
     let raceFinished = false;
     let score = 0;
+    let maxDistanceM = 0;
     let jumpStreak = 0;
     let airTime = 0;
     let landingMessage = "";
@@ -185,10 +186,13 @@
         cameraX = 0;
         raceFinished = false;
         score = 0;
+        maxDistanceM = 0;
         jumpStreak = 0;
         airTime = 0;
         landingMessage = "";
         landingMessageTimer = 0;
+        for (const obs of obstacles) obs.scored = false;
+        for (const h of movingHazards) h.scored = false;
     }
 
     let lastTime = 0;
@@ -434,6 +438,27 @@
 
         // Check obstacle collisions
         checkObstacleCollisions(dt);
+
+        // Score for new forward distance travelled (+1 pt per meter)
+        const currentDistM = Math.max(0, Math.floor((player.x - START_X) / 10));
+        if (currentDistM > maxDistanceM) {
+            score += currentDistM - maxDistanceM;
+            maxDistanceM = currentDistM;
+        }
+
+        // Score for obstacle avoidance (+50 pts per obstacle cleanly passed)
+        for (const obs of obstacles) {
+            if (!obs.scored && player.x > obs.x + 28) {
+                obs.scored = true;
+                score += 50;
+            }
+        }
+        for (const h of movingHazards) {
+            if (!h.scored && player.x > h.x + 28) {
+                h.scored = true;
+                score += 50;
+            }
+        }
 
         // Respawn at start if fallen below the screen
         if (player.y > LOGICAL_HEIGHT + 60) {
@@ -950,10 +975,13 @@
 
             ctx.fillStyle = "#22c55e";
             ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
-            ctx.fillText("COURSE COMPLETE!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 12);
+            ctx.fillText("COURSE COMPLETE!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 18);
+            ctx.fillStyle = "#38bdf8";
+            ctx.font = "bold 18px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`Final Score: ${score}`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 8);
             ctx.fillStyle = "#e2e8f0";
-            ctx.font = "15px system-ui, -apple-system, sans-serif";
-            ctx.fillText("Press R to Race Again", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 22);
+            ctx.font = "14px system-ui, -apple-system, sans-serif";
+            ctx.fillText("Press R to Race Again", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 32);
         }
     }
 
