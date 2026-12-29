@@ -120,7 +120,7 @@
         if ((e.key === "r" || e.key === "R") && raceFinished) {
             resetRace();
         }
-        if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel < 3) {
+        if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel < 4) {
             loadLevel(currentLevel + 1);
         }
         if (e.key === "1") {
@@ -131,6 +131,9 @@
         }
         if (e.key === "3") {
             loadLevel(3);
+        }
+        if (e.key === "4") {
+            loadLevel(4);
         }
     });
 
@@ -274,6 +277,52 @@
         ]
     };
 
+    const LEVEL_4_DATA = {
+        name: "LEVEL 4: COSMIC JUMP TRACK",
+        courseLength: 4500,
+        finishX: 4400,
+        segments: [
+            { type: "platform", x1: 24, y1: 430, x2: 190, y2: 430 },
+            { type: "ramp", x1: 190, y1: 430, x2: 310, y2: 355 },
+            // Gap 1 (long cosmic jump): 310 -> 465
+            { type: "platform", x1: 465, y1: 355, x2: 650, y2: 355 },
+            { type: "ramp", x1: 650, y1: 355, x2: 770, y2: 280 },
+            // Gap 2 (high-altitude): 770 -> 930
+            { type: "platform", x1: 930, y1: 280, x2: 1140, y2: 280 },
+            // Gap 3 (sloped landing): 1140 -> 1300
+            { type: "slope", x1: 1300, y1: 300, x2: 1520, y2: 420 },
+            { type: "ramp", x1: 1520, y1: 420, x2: 1650, y2: 345 },
+            // Gap 4 (long): 1650 -> 1820
+            { type: "platform", x1: 1820, y1: 345, x2: 2040, y2: 345 },
+            { type: "ramp", x1: 2040, y1: 345, x2: 2165, y2: 265 },
+            // Gap 5 (skyline): 2165 -> 2330
+            { type: "platform", x1: 2330, y1: 265, x2: 2560, y2: 265 },
+            { type: "slope", x1: 2560, y1: 265, x2: 2790, y2: 410 },
+            // Gap 6: 2790 -> 2950
+            { type: "ramp", x1: 2950, y1: 410, x2: 3085, y2: 330 },
+            { type: "platform", x1: 3085, y1: 330, x2: 3330, y2: 330 },
+            // Gap 7 (final cosmic leap): 3330 -> 3500
+            { type: "slope", x1: 3500, y1: 340, x2: 3720, y2: 400 },
+            { type: "platform", x1: 3720, y1: 400, x2: 4476, y2: 400 }
+        ],
+        obstacles: [
+            { type: "barrier", x: 560, y: 355, width: 18, height: 34 },
+            { type: "rock", x: 1030, y: 280, width: 32, height: 24 },
+            { type: "crater", x: 1930, y: 345, width: 54, height: 8 },
+            { type: "barrier", x: 2440, y: 265, width: 18, height: 34 },
+            { type: "rock", x: 3200, y: 330, width: 32, height: 24 },
+            { type: "barrier", x: 3920, y: 400, width: 18, height: 34 }
+        ],
+        hazards: [
+            { type: "drone", baseX: 850, baseY: 235, x: 850, y: 235, width: 32, height: 18, rangeX: 55, rangeY: 25, speed: 3.0, phase: 0 },
+            { type: "laserGate", x: 1990, y: 345, width: 12, height: 68, cycleTime: 1.9, activeRatio: 0.55, isActive: true },
+            { type: "drone", baseX: 2245, baseY: 220, x: 2245, y: 220, width: 32, height: 18, rangeX: 50, rangeY: 28, speed: 3.2, phase: 1.0 },
+            { type: "rollingBoulder", minX: 3110, maxX: 3300, x: 3300, y: 330, radius: 14, vx: -110, angle: 0 },
+            { type: "laserGate", x: 4080, y: 400, width: 12, height: 68, cycleTime: 1.8, activeRatio: 0.55, isActive: true },
+            { type: "rollingBoulder", minX: 4140, maxX: 4320, x: 4140, y: 400, radius: 14, vx: 115, angle: 0 }
+        ]
+    };
+
     const LEVEL_1_DATA = {
         name: "LEVEL 1: LUNAR TRAINING CIRCUIT",
         courseLength: 3600,
@@ -285,7 +334,7 @@
 
     function loadLevel(num) {
         currentLevel = num;
-        const data = num === 3 ? LEVEL_3_DATA : num === 2 ? LEVEL_2_DATA : LEVEL_1_DATA;
+        const data = num === 4 ? LEVEL_4_DATA : num === 3 ? LEVEL_3_DATA : num === 2 ? LEVEL_2_DATA : LEVEL_1_DATA;
         levelName = data.name;
         COURSE_LENGTH = data.courseLength;
         FINISH_X = data.finishX;
@@ -1191,7 +1240,7 @@
             ctx.fillStyle = "#e2e8f0";
             ctx.font = "14px system-ui, -apple-system, sans-serif";
             ctx.fillText(
-                currentLevel < 3 ? `Press N for Level ${currentLevel + 1}  •  R to Replay` : "All Levels Complete! Press R to Replay  •  1-3 to Select",
+                currentLevel < 4 ? `Press N for Level ${currentLevel + 1}  •  R to Replay` : "All Levels Complete! Press R to Replay  •  1-4 to Select",
                 LOGICAL_WIDTH / 2,
                 LOGICAL_HEIGHT / 2 + 32
             );
