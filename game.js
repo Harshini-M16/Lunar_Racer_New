@@ -53,12 +53,39 @@
         { type: "platform", x1: 790, y1: 410, x2: 936, y2: 410 }
     ];
 
-    let lastTime = 0;
+    const dustParticles = Array.from({ length: 24 }, () => ({
+        x: Math.random() * LOGICAL_WIDTH,
+        y: LOGICAL_HEIGHT * 0.65 + Math.random() * (LOGICAL_HEIGHT * 0.3),
+        radius: Math.random() * 1.8 + 0.6,
+        vx: -(Math.random() * 14 + 6),
+        alpha: Math.random() * 0.35 + 0.1
+    }));
 
-    function update(dt, elapsedSeconds) {
+    let lastTime = 0;
+    let fps = 60;
+    let pulsePhase = 0;
+
+    function animate(dt, elapsedSeconds) {
+        pulsePhase = 0.5 + 0.5 * Math.sin(elapsedSeconds * 3);
+
         for (const star of stars) {
             star.alpha = 0.3 + 0.6 * (0.5 + 0.5 * Math.sin(elapsedSeconds * star.twinkleSpeed + star.x));
         }
+
+        for (const p of dustParticles) {
+            p.x += p.vx * dt;
+            if (p.x < -5) {
+                p.x = LOGICAL_WIDTH + 5;
+                p.y = LOGICAL_HEIGHT * 0.65 + Math.random() * (LOGICAL_HEIGHT * 0.3);
+            }
+        }
+    }
+
+    function update(dt, elapsedSeconds) {
+        if (dt > 0) {
+            fps = Math.round(fps * 0.9 + (1 / dt) * 0.1);
+        }
+        animate(dt, elapsedSeconds);
     }
 
     function drawSpaceSky() {
@@ -267,6 +294,18 @@
         ctx.fillRect(920, 378, 4, 32);
     }
 
+    function drawDustParticles() {
+        for (const p of dustParticles) {
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = "#94a3b8";
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
     function drawTitleOverlay() {
         ctx.textAlign = "center";
 
@@ -276,7 +315,7 @@
 
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "15px system-ui, -apple-system, sans-serif";
-        ctx.fillText("Phase 3 • Racing Track Ready", LOGICAL_WIDTH / 2, 68);
+        ctx.fillText(`Phase 4 • Game Loop Active (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
     }
 
     function render() {
@@ -285,6 +324,7 @@
         drawPlanets();
         drawMountains();
         drawLunarSurface();
+        drawDustParticles();
         drawTrackBoundaries();
         drawTrack();
         drawTitleOverlay();
