@@ -224,9 +224,13 @@
         const prevY = player.y;
         player.y += player.vy * dt;
 
-        // Check track surface collision when falling or grounded
-        const surface = getTrackSurfaceAt(player.x);
-        if (surface && player.vy >= 0 && prevY <= surface.y + 10 && player.y >= surface.y) {
+        // Check track surface collision across wheelbase when falling or grounded
+        const centerSurface = getTrackSurfaceAt(player.x);
+        const frontSurface = getTrackSurfaceAt(player.x + player.width * 0.28);
+        const rearSurface = getTrackSurfaceAt(player.x - player.width * 0.28);
+        const surface = centerSurface || frontSurface || rearSurface;
+
+        if (surface && player.vy >= 0 && prevY <= surface.y + 12 && player.y >= surface.y) {
             if (!player.isGrounded && player.vy > 60) {
                 // Suspension compression & dust burst on landing
                 player.landingVel = Math.min(player.vy * 0.12, 28);
@@ -238,7 +242,9 @@
             player.tilt += (surface.angle - player.tilt) * Math.min(1, dt * 15);
         } else {
             player.isGrounded = false;
-            player.tilt += (0 - player.tilt) * Math.min(1, dt * 4);
+            // Subtle airborne pitch based on vertical velocity
+            const airPitch = Math.max(-0.22, Math.min(0.22, player.vy * 0.0008));
+            player.tilt += (airPitch - player.tilt) * Math.min(1, dt * 6);
         }
 
         // Spring-damped suspension recovery
@@ -547,6 +553,17 @@
         const bodyBottom = -player.wheelRadius;
         const bodyTop = bodyBottom - player.height;
 
+        // Jump-thruster glow underneath when ascending
+        if (!player.isGrounded && player.vy < -40) {
+            ctx.fillStyle = "rgba(56, 189, 248, 0.7)";
+            ctx.beginPath();
+            ctx.moveTo(-10, bodyBottom);
+            ctx.lineTo(10, bodyBottom);
+            ctx.lineTo(0, bodyBottom + 10 + Math.random() * 5);
+            ctx.closePath();
+            ctx.fill();
+        }
+
         // Thruster flame when accelerating
         if (player.isAccelerating) {
             ctx.fillStyle = "#f97316";
@@ -602,7 +619,7 @@
 
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "15px system-ui, -apple-system, sans-serif";
-        ctx.fillText(`Phase 7 • Low-Gravity Physics (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
+        ctx.fillText(`Phase 8 • Jump Mechanics & Landing Detection (${fps} FPS)`, LOGICAL_WIDTH / 2, 68);
     }
 
     function render() {
