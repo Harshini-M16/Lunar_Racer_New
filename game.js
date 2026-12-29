@@ -29,9 +29,10 @@
         { x: 845, y: 462, rx: 44, ry: 12 }
     ];
 
-    const COURSE_LENGTH = 3600;
+    let COURSE_LENGTH = 3600;
     const START_X = 70;
-    const FINISH_X = 3500;
+    let FINISH_X = 3500;
+    let levelName = "LEVEL 1: LUNAR TRAINING CIRCUIT";
 
     const trackBounds = {
         left: 24,
@@ -119,6 +120,15 @@
         if ((e.key === "r" || e.key === "R") && raceFinished) {
             resetRace();
         }
+        if ((e.key === "n" || e.key === "N") && raceFinished && currentLevel === 1) {
+            loadLevel(2);
+        }
+        if (e.key === "1") {
+            loadLevel(1);
+        }
+        if (e.key === "2") {
+            loadLevel(2);
+        }
     });
 
     window.addEventListener("keyup", (e) => {
@@ -162,8 +172,93 @@
 
     const landingDust = [];
 
+    let currentLevel = 1;
+
+    const LEVEL_2_DATA = {
+        name: "LEVEL 2: GRAVITY CHALLENGE ZONE",
+        courseLength: 3900,
+        finishX: 3800,
+        segments: [
+            { type: "platform", x1: 24, y1: 430, x2: 200, y2: 430 },
+            { type: "ramp", x1: 200, y1: 430, x2: 310, y2: 365 },
+            // Gap 1 (wide): 310 -> 435
+            { type: "platform", x1: 435, y1: 365, x2: 600, y2: 365 },
+            { type: "ramp", x1: 600, y1: 365, x2: 710, y2: 300 },
+            // Gap 2 (high elevation): 710 -> 840
+            { type: "platform", x1: 840, y1: 300, x2: 1050, y2: 300 },
+            { type: "slope", x1: 1050, y1: 300, x2: 1260, y2: 440 },
+            // Gap 3: 1260 -> 1390
+            { type: "ramp", x1: 1390, y1: 440, x2: 1520, y2: 375 },
+            { type: "platform", x1: 1520, y1: 375, x2: 1750, y2: 375 },
+            // Gap 4 (huge canyon): 1750 -> 1900
+            { type: "platform", x1: 1900, y1: 390, x2: 2140, y2: 390 },
+            { type: "ramp", x1: 2140, y1: 390, x2: 2270, y2: 320 },
+            // Gap 5: 2270 -> 2410
+            { type: "platform", x1: 2410, y1: 320, x2: 2630, y2: 320 },
+            { type: "slope", x1: 2630, y1: 320, x2: 2840, y2: 445 },
+            // Gap 6: 2840 -> 2975
+            { type: "ramp", x1: 2975, y1: 445, x2: 3110, y2: 370 },
+            { type: "platform", x1: 3110, y1: 370, x2: 3360, y2: 370 },
+            // Gap 7: 3360 -> 3490
+            { type: "platform", x1: 3490, y1: 385, x2: 3876, y2: 385 }
+        ],
+        obstacles: [
+            { type: "barrier", x: 515, y: 365, width: 18, height: 32 },
+            { type: "rock", x: 940, y: 300, width: 30, height: 24 },
+            { type: "crater", x: 1620, y: 375, width: 52, height: 8 },
+            { type: "barrier", x: 2020, y: 390, width: 18, height: 34 },
+            { type: "rock", x: 2510, y: 320, width: 32, height: 24 },
+            { type: "barrier", x: 3230, y: 370, width: 18, height: 34 },
+            { type: "rock", x: 3620, y: 385, width: 30, height: 22 }
+        ],
+        hazards: [
+            { type: "drone", baseX: 775, baseY: 260, x: 775, y: 260, width: 32, height: 18, rangeX: 50, rangeY: 24, speed: 2.6, phase: 0 },
+            { type: "rollingBoulder", minX: 1550, maxX: 1720, x: 1550, y: 375, radius: 14, vx: 90, angle: 0 },
+            { type: "laserGate", x: 2080, y: 390, width: 12, height: 68, cycleTime: 2.2, activeRatio: 0.55, isActive: true },
+            { type: "drone", baseX: 2340, baseY: 280, x: 2340, y: 280, width: 32, height: 18, rangeX: 60, rangeY: 26, speed: 2.8, phase: 1.1 },
+            { type: "rollingBoulder", minX: 3140, maxX: 3330, x: 3330, y: 370, radius: 14, vx: -95, angle: 0 },
+            { type: "laserGate", x: 3560, y: 385, width: 12, height: 68, cycleTime: 2.0, activeRatio: 0.55, isActive: true }
+        ]
+    };
+
+    const LEVEL_1_DATA = {
+        name: "LEVEL 1: LUNAR TRAINING CIRCUIT",
+        courseLength: 3600,
+        finishX: 3500,
+        segments: trackSegments.map((s) => ({ ...s })),
+        obstacles: obstacles.map((o) => ({ ...o })),
+        hazards: movingHazards.map((h) => ({ ...h }))
+    };
+
+    function loadLevel(num) {
+        currentLevel = num;
+        const data = num === 2 ? LEVEL_2_DATA : LEVEL_1_DATA;
+        levelName = data.name;
+        COURSE_LENGTH = data.courseLength;
+        FINISH_X = data.finishX;
+        trackBounds.right = COURSE_LENGTH - 24;
+
+        trackSegments.length = 0;
+        for (const s of data.segments) trackSegments.push({ ...s });
+
+        obstacles.length = 0;
+        for (const o of data.obstacles) obstacles.push({ ...o, scored: false });
+
+        movingHazards.length = 0;
+        for (const h of data.hazards) movingHazards.push({ ...h, scored: false });
+
+        resetRace();
+    }
+    const trainingHints = [
+        { x: 110, y: 365, text: "Hold → or D to Accelerate" },
+        { x: 310, y: 330, text: "Press SPACE / W / ↑ to Jump" },
+        { x: 680, y: 325, text: "Use ← / → in mid-air to Balance" },
+        { x: 1050, y: 335, text: "Jump over Barriers & Rocks!" }
+    ];
+
     let cameraX = 0;
     let raceFinished = false;
+    let raceTime = 0;
     let score = 0;
     let maxDistanceM = 0;
     let jumpStreak = 0;
@@ -185,6 +280,7 @@
         player.isGrounded = true;
         cameraX = 0;
         raceFinished = false;
+        raceTime = 0;
         score = 0;
         maxDistanceM = 0;
         jumpStreak = 0;
@@ -296,8 +392,11 @@
     }
 
     function updatePlayer(dt) {
-        player.isAccelerating = keys.right;
-        player.isBraking = keys.left;
+        if (!raceFinished) {
+            raceTime += dt;
+        }
+        player.isAccelerating = !raceFinished && keys.right;
+        player.isBraking = !raceFinished && keys.left;
 
         const controlFactor = player.isGrounded ? 1 : player.airControl;
 
@@ -927,16 +1026,73 @@
         ctx.restore();
     }
 
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        const tenths = Math.floor((seconds * 10) % 10);
+        return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
+    }
+
+    function drawTrainingHints() {
+        if (currentLevel !== 1) return;
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+        for (const hint of trainingHints) {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+            const textW = ctx.measureText(hint.text).width + 20;
+            ctx.fillRect(hint.x - textW / 2, hint.y - 16, textW, 24);
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.5)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(hint.x - textW / 2, hint.y - 16, textW, 24);
+
+            ctx.fillStyle = "#bae6fd";
+            ctx.fillText(hint.text, hint.x, hint.y);
+        }
+        ctx.restore();
+    }
+
     function drawTitleOverlay() {
         const distanceM = Math.max(0, Math.floor((player.x - START_X) / 10));
         const totalM = Math.floor((FINISH_X - START_X) / 10);
         const progress = Math.max(0, Math.min(1, (player.x - START_X) / (FINISH_X - START_X)));
         const speedKmh = Math.abs(Math.round(player.vx * 0.35));
+        const speedRatio = Math.min(1, Math.abs(player.vx) / player.maxSpeed);
+
+        // Top-left: Race Timer
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "12px system-ui, -apple-system, sans-serif";
+        ctx.fillText("TIME", 32, 28);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
+        ctx.fillText(formatTime(raceTime), 32, 50);
+
+        // Top-right: Speedometer bar
+        const spdBarW = 130;
+        const spdBarH = 8;
+        const spdBarX = LOGICAL_WIDTH - 32 - spdBarW;
+        const spdBarY = 38;
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "12px system-ui, -apple-system, sans-serif";
+        ctx.fillText(`SPEED: ${speedKmh} km/h`, LOGICAL_WIDTH - 32, 28);
+        ctx.fillStyle = "rgba(30, 41, 59, 0.85)";
+        ctx.fillRect(spdBarX, spdBarY, spdBarW, spdBarH);
+        ctx.fillStyle = speedRatio > 0.8 ? "#f59e0b" : "#38bdf8";
+        ctx.fillRect(spdBarX, spdBarY, spdBarW * speedRatio, spdBarH);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(spdBarX, spdBarY, spdBarW, spdBarH);
 
         ctx.textAlign = "center";
         ctx.fillStyle = "#38bdf8";
-        ctx.font = "bold 34px system-ui, -apple-system, sans-serif";
-        ctx.fillText("LUNAR RACER", LOGICAL_WIDTH / 2, 38);
+        ctx.font = "bold 30px system-ui, -apple-system, sans-serif";
+        ctx.fillText("LUNAR RACER", LOGICAL_WIDTH / 2, 32);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+        ctx.fillText(levelName, LOGICAL_WIDTH / 2, 45);
 
         // Progress bar
         const barW = 280;
@@ -975,13 +1131,17 @@
 
             ctx.fillStyle = "#22c55e";
             ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
-            ctx.fillText("COURSE COMPLETE!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 18);
+            ctx.fillText("COURSE COMPLETE!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 20);
             ctx.fillStyle = "#38bdf8";
-            ctx.font = "bold 18px system-ui, -apple-system, sans-serif";
-            ctx.fillText(`Final Score: ${score}`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 8);
+            ctx.font = "bold 17px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`Time: ${formatTime(raceTime)}  •  Final Score: ${score}`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 8);
             ctx.fillStyle = "#e2e8f0";
             ctx.font = "14px system-ui, -apple-system, sans-serif";
-            ctx.fillText("Press R to Race Again", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 32);
+            ctx.fillText(
+                currentLevel === 1 ? "Press N for Level 2  •  R to Replay" : "Press R to Race Again  •  1 for Level 1",
+                LOGICAL_WIDTH / 2,
+                LOGICAL_HEIGHT / 2 + 32
+            );
         }
     }
 
@@ -997,6 +1157,7 @@
         ctx.translate(-cameraX, 0);
         drawTrackBoundaries();
         drawTrack();
+        drawTrainingHints();
         drawObstacles();
         drawMovingHazards();
         drawLandingDust();
